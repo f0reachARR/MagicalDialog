@@ -89,6 +89,13 @@ tasks {
     test {
         useJUnitPlatform()
     }
+    // Minecraft なしでデザイナーを動かす。designer/e2e から使う。
+    register<JavaExec>("designerServer") {
+        mainClass.set("dev.f0reach.magicaldialog.web.DesignerServer")
+        classpath = sourceSets.test.get().runtimeClasspath
+        javaLauncher.set(project.javaToolchains.launcherFor(java.toolchain))
+        args("8124")
+    }
     runServer {
         minecraftVersion(minecraftVersion)
     }

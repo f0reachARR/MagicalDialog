@@ -1,0 +1,142 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+
+const FONT = 'node_modules/@fontsource/dotgothic16/files/dotgothic16-latin-400-normal.woff2'
+// 1x1 の PNG
+const IMAGE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
+const token = async (page: Page) => (await page.request.get('http://127.0.0.1:8125/token')).text()
+const visit = async (page: Page) => page.goto(`/#token=${await token(page)}`)
+const expire = (page: Page) => page.evaluate(() => sessionStorage.setItem('token', 'expired'))
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const height = (page: Page) => page.getByRole('textbox', { name: '高さ', exact: true })
+const notice = (page: Page, text: string) => page.getByRole('alert').filter({ hasText: text }).last()
+
+async function create(page: Page, source: '見本から作成' | '空で作成', id: string) {
+  await button(page, source).first().click()
+  const form = page.getByRole('dialog')
+  await form.getByRole('textbox').fill(id)
+  await button(page, '作成').click()
+  await expect(form).toBeHidden()
+}
+
+async function save(page: Page) {
+  await button(page, '保存').click()
+  await expect(button(page, '保存済み')).toBeVisible()
+}
+
+/** サーバーが検証とパックの生成を終え、開ける状態になっているか。 */
+async function loaded(page: Page, id: string) {
+  const headers = { Authorization: `Bearer ${await token(page)}` }
+  const list = await (await page.request.get('/api/dialogs', { headers })).json()
+  return list.find((d: { id: string }) => d.id === id)?.loaded
+}
+
+test.beforeEach(async ({ page }) => {
+  // どの操作でも、画面が例外で落ちないこと
+  page.on('pageerror', (error) => { throw error })
+  await visit(page)
+  await expect(page).toHaveURL('/')
+})
+
+test('見本を保存して、読み直せる', async ({ page }) => {
+  await create(page, '見本から作成', 'sample')
+  await save(page)
+  expect(await loaded(page, 'sample')).toBe(true)
+  await page.reload()
+  await button(page, 'sample サーバーメニュー').click()
+  await expect(button(page, '保存済み')).toBeVisible()
+  await button(page, 'ゲームで見る').click()
+  await expect(notice(page, 'Steve の画面に表示しました')).toBeVisible()
+})
+
+test('追加できる部品は、どれも初期値のまま保存できる', async ({ page }) => {
+  await create(page, '空で作成', 'parts')
+  await button(page, '入力欄を追加').click()
+  await button(page, 'ボタンを追加').click()
+  await expect(page.getByText('統合版の人には絵や動的テキストが出ず')).toBeVisible()
+  for (const name of ['パネル', 'テキスト', 'ボタン', '動的テキスト', 'クリック領域']) await button(page, name).click()
+  await save(page)
+  expect(await loaded(page, 'parts')).toBe(true)
+})
+
+test('数値は打ち終わるまで補正しない', async ({ page }) => {
+  await create(page, '空で作成', 'number')
+  await height(page).fill('')
+  await height(page).pressSequentially('300')
+  await expect(height(page)).toHaveValue('300')
+  await height(page).blur()
+  await expect(height(page)).toHaveValue('296')
+})
+
+test('リンクが切れても、発行し直せば編集を続けられる', async ({ page, context }) => {
+  await create(page, '空で作成', 'expired')
+  await expire(page)
+  await button(page, '保存').click()
+  await expect(notice(page, 'リンクの有効期限が切れています')).toBeVisible()
+  await visit(page)
+  await save(page)
+
+  await button(page, 'パネル').click()
+  await expire(page)
+  const other = await context.newPage()
+  await visit(other)
+  await save(page)
+})
+
+test('別の画面での変更を、確認なしに上書きしない', async ({ page, context }) => {
+  await create(page, '空で作成', 'conflict')
+  await save(page)
+  const other = await context.newPage()
+  await visit(other)
+  await other.getByRole('button', { name: /^conflict/ }).click()
+  await button(other, 'パネル').click()
+  await save(other)
+
+  await button(page, 'テキスト').click()
+  await button(page, '保存').click()
+  await expect(page.getByRole('dialog', { name: '別の画面で変更されています' })).toBeVisible()
+  await button(page, '保存しない').click()
+  await button(page, '保存').click()
+  await button(page, '上書きする').click()
+  await expect(notice(page, '保存しました')).toBeVisible()
+  await expect(button(page, '保存済み')).toBeVisible()
+})
+
+test('保存できない理由を、要素の名前で示す', async ({ page }) => {
+  await create(page, '空で作成', 'invalid')
+  await button(page, '動的テキスト').click()
+  await page.getByRole('textbox', { name: '名前' }).fill('残高')
+  await page.getByRole('textbox', { name: '内容' }).fill('§a100')
+  await button(page, '保存').click()
+  await expect(notice(page, '§ は使えません')).toContainText('「残高」')
+})
+
+test('画像とフォントは、別のダイアログに貼っても残る', async ({ page }) => {
+  await create(page, '空で作成', 'source')
+  const image = { name: 'dot.png', mimeType: 'image/png', buffer: IMAGE }
+  // 同じファイルを続けて選べること
+  for (const count of [1, 2]) {
+    await page.locator('header input[type=file]').setInputFiles(image)
+    await expect(button(page, 'dot.png')).toHaveCount(count)
+  }
+  await page.keyboard.press('Control+c')
+  await save(page)
+  await create(page, '空で作成', 'target')
+  await page.keyboard.press('Control+v')
+  await save(page)
+
+  // 内蔵と同じ名前のフォント
+  await button(page, 'テキスト').click()
+  await page.locator('aside input[type=file]').setInputFiles({
+    name: 'DotGothic16.woff2', mimeType: 'font/woff2', buffer: readFileSync(FONT),
+  })
+  await expect(page.getByRole('combobox', { name: 'フォント' }).or(page.getByRole('textbox', { name: 'フォント' })))
+    .toHaveValue('DotGothic16 (2)')
+  await save(page)
+  const headers = { Authorization: `Bearer ${await token(page)}` }
+  const design = await (await page.request.get('/api/dialogs/target', { headers })).json()
+  expect(Object.keys(design.images)).toHaveLength(1)
+  expect(Object.keys(design.fonts)).toEqual(['DotGothic16 (2)'])
+})

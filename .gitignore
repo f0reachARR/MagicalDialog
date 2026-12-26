@@ -8,3 +8,5 @@ run/
 .idea/
 .vscode/
 bin/
+test-results/
+playwright-report/
