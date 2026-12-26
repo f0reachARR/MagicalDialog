@@ -78,8 +78,7 @@ public final class BedrockPackBuilder {
             design.elements().stream()
                 .filter(e -> e.hoverOf() == null && (e.hasAction() || design.isHoverTarget(e))).toList(),
             design.elements().stream().filter(Design.Element::isLive).toList(),
-            design.elements().stream().filter(e -> e.when() != null).toList(),
-            design.layers().stream().map(Design.Layer::hover).filter(h -> h != null).collect(Collectors.toSet()));
+            design.elements().stream().filter(e -> e.when() != null).toList());
     }
 
     public BedrockPack build() {
@@ -165,7 +164,7 @@ public final class BedrockPackBuilder {
                 controls.add(named("image" + i, image));
                 continue;
             }
-            // タッチ操作では指せないので、選択中の印が来たときに同じ画像を出す
+            // 説明を見せるだけの要素を押した後は、印を送って同じ画像を出したままにする
             final int target = indexOf(form.buttons(), layer.hover());
             if (target >= 0) {
                 final List<String> conditions = new ArrayList<>(conditions(form, layer.element()));

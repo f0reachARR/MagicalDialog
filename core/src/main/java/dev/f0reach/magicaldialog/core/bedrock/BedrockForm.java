@@ -7,7 +7,6 @@ import dev.f0reach.magicaldialog.core.text.Template;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Set;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
@@ -23,15 +22,13 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
  * @param buttons     押せる要素。フォームのボタン番号の順
  * @param live        動的テキスト。ボタンの後ろに、同じくボタンとして並べる
  * @param conditional 表示条件を持つ要素
- * @param described   指すと別の場所に説明が出る要素の ID
  */
 public record BedrockForm(
     Design design,
     String marker,
     List<Design.Element> buttons,
     List<Design.Element> live,
-    List<Design.Element> conditional,
-    Set<String> described
+    List<Design.Element> conditional
 ) {
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
     private static final String RESET = "§r";
@@ -45,7 +42,7 @@ public record BedrockForm(
         return "§p" + codes(HexFormat.of().toHexDigits((short) conditional));
     }
 
-    /** タッチ操作で選択中の要素の印。 */
+    /** 押した後も説明を出したままにする要素の印。 */
     static String selected(final int button) {
         return "§q" + codes(HexFormat.of().toHexDigits((short) button));
     }

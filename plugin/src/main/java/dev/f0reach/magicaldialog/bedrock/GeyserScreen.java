@@ -16,7 +16,6 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
-import org.geysermc.api.util.InputMode;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.geyser.api.connection.GeyserConnection;
 import org.geysermc.geyser.api.event.EventRegistrar;
@@ -110,10 +109,8 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
             return;
         }
         final Design.Element element = form.buttons().get(index);
-        final boolean touch = GeyserApi.api().connectionByUuid(player.getUniqueId()) instanceof GeyserConnection c
-            && c.inputMode() == InputMode.TOUCH;
-        final boolean describe = touch && form.described().contains(element.id()) && !element.id().equals(selected);
-        if (describe || !element.hasAction()) {
+        if (!element.hasAction()) {
+            // 説明を見せるだけの要素。押すとフォームが閉じるので、説明を出したまま開き直す
             show(player, session, context, element.id());
             return;
         }
