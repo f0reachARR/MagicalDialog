@@ -1,6 +1,7 @@
 package dev.f0reach.magicaldialog.core.pack;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -15,16 +16,16 @@ import java.util.zip.ZipOutputStream;
 import net.kyori.adventure.key.Key;
 
 /** パックに入れるファイルの集まり。内容が同じなら、zip も SHA-1 も同じになる。 */
-final class ResourcePack {
-    private static final Gson GSON = new Gson();
+public final class ResourcePack {
+    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
     private static final long ZIP_TIME = 315_532_800_000L + 86_400_000L;
     private final Map<String, byte[]> files = new TreeMap<>();
 
-    void put(final String path, final byte[] content) {
+    public void put(final String path, final byte[] content) {
         files.put(path, content);
     }
 
-    void json(final String path, final JsonElement value) {
+    public void json(final String path, final JsonElement value) {
         put(path, GSON.toJson(value).getBytes(StandardCharsets.UTF_8));
     }
 
@@ -46,7 +47,7 @@ final class ResourcePack {
         }
     }
 
-    byte[] zip() {
+    public byte[] zip() {
         final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
             for (final Map.Entry<String, byte[]> file : files.entrySet()) {

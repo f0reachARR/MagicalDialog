@@ -6,7 +6,7 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.configuration.ConfigurationSection;
 
 /** config.yml の内容。既定値はここにだけ書く。 */
-public record PluginConfig(Web web, Pack pack, boolean consoleActions, boolean hoverEffects) {
+public record PluginConfig(Web web, Pack pack, boolean consoleActions, boolean hoverEffects, boolean bedrock) {
     public record Web(String bind, int port, String publicUrl, Duration tokenLifetime) {
     }
 
@@ -25,6 +25,7 @@ public record PluginConfig(Web web, Pack pack, boolean consoleActions, boolean h
                 config.getBoolean("pack.required", false),
                 MiniMessage.miniMessage().deserialize(config.getString("pack.prompt", ""))),
             config.getBoolean("console-actions", false),
-            config.getBoolean("hover-effects", true));
+            config.getBoolean("hover-effects", true),
+            config.getBoolean("bedrock", true));
     }
 }

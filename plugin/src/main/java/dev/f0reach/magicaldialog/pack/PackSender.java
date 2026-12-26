@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import net.kyori.adventure.resource.ResourcePackInfo;
 import net.kyori.adventure.resource.ResourcePackRequest;
 import net.kyori.adventure.resource.ResourcePackStatus;
@@ -26,16 +27,18 @@ public final class PackSender implements Listener {
     private final DialogLibrary library;
     private final PublicAddress address;
     private final PluginConfig.Pack config;
+    private final Predicate<Player> bedrock;
     private final Map<UUID, String> applied = new ConcurrentHashMap<>();
 
     public PackSender(
         final Plugin plugin, final DialogLibrary library, final PublicAddress address,
-        final PluginConfig.Pack config
+        final PluginConfig.Pack config, final Predicate<Player> bedrock
     ) {
         this.plugin = plugin;
         this.library = library;
         this.address = address;
         this.config = config;
+        this.bedrock = bedrock;
     }
 
     /** 最新のパックが適用された状態で then を実行する。結果はプレイヤーのスレッドで返す。 */
@@ -71,7 +74,8 @@ public final class PackSender implements Listener {
 
     @EventHandler
     public void onJoin(final PlayerJoinEvent event) {
-        if (config.sendOnJoin() && !library.snapshot().dialogs().isEmpty()) {
+        if (config.sendOnJoin() && !library.snapshot().dialogs().isEmpty()
+            && !bedrock.test(event.getPlayer())) {
             ensure(event.getPlayer(), () -> { }, () -> { });
         }
     }

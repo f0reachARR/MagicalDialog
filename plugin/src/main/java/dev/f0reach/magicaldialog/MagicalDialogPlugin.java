@@ -1,6 +1,7 @@
 package dev.f0reach.magicaldialog;
 
 import dev.f0reach.magicaldialog.action.ActionExecutor;
+import dev.f0reach.magicaldialog.bedrock.GeyserScreen;
 import dev.f0reach.magicaldialog.command.DialogCommand;
 import dev.f0reach.magicaldialog.config.PluginConfig;
 import dev.f0reach.magicaldialog.core.DialogLibrary;
@@ -8,6 +9,7 @@ import dev.f0reach.magicaldialog.core.canvas.CanvasComposer;
 import dev.f0reach.magicaldialog.core.design.DesignStore;
 import dev.f0reach.magicaldialog.core.text.FontMetrics;
 import dev.f0reach.magicaldialog.core.text.LiveTextLayout;
+import dev.f0reach.magicaldialog.dialog.BedrockScreen;
 import dev.f0reach.magicaldialog.dialog.DialogFactory;
 import dev.f0reach.magicaldialog.dialog.DialogListener;
 import dev.f0reach.magicaldialog.dialog.DialogService;
@@ -35,8 +37,9 @@ public final class MagicalDialogPlugin extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         final PluginConfig config = PluginConfig.from(getConfig());
+        final boolean geyser = config.bedrock() && getServer().getPluginManager().isPluginEnabled("Geyser-Spigot");
         final DialogLibrary library = new DialogLibrary(new DesignStore(getDataPath().resolve("dialogs")),
-            config.consoleActions(), config.hoverEffects(), getLogger());
+            config.consoleActions(), config.hoverEffects(), geyser, getLogger());
         final TokenStore tokens = new TokenStore(config.web().tokenLifetime());
         try {
             library.reload();
@@ -47,14 +50,18 @@ public final class MagicalDialogPlugin extends JavaPlugin {
             return;
         }
 
+        // Geyser が無いときは、その API を参照するクラスを読み込まない
+        final BedrockScreen bedrock = geyser ? new GeyserScreen(this, library) : BedrockScreen.NONE;
         final PublicAddress address = new PublicAddress(config.web().publicUrl(), web.port());
-        final PackSender packs = new PackSender(this, library, address, config.pack());
+        final PackSender packs = new PackSender(this, library, address, config.pack(), bedrock::isBedrock);
         final PlayerContext.Factory contexts = PlayerContext.Factory.detect();
         final CanvasComposer composer = new CanvasComposer(new LiveTextLayout(FontMetrics.load()));
-        service = new DialogService(library, new DialogFactory(composer), packs, contexts, config.hoverEffects());
+        service = new DialogService(library, new DialogFactory(composer), packs, contexts, config.hoverEffects(), bedrock);
         final ActionExecutor actions = new ActionExecutor(this, service, config.consoleActions());
         getServer().getPluginManager().registerEvents(packs, this);
-        getServer().getPluginManager().registerEvents(new DialogListener(this, service, actions, contexts), this);
+        final DialogListener listener = new DialogListener(this, service, actions, contexts);
+        bedrock.onClick(listener::click);
+        getServer().getPluginManager().registerEvents(listener, this);
         final DialogCommand command = new DialogCommand(this, library, service, address, tokens);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
             event.registrar().register(command.node(), "MagicalDialog", List.of("mdialog")));

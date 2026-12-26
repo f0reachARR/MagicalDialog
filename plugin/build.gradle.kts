@@ -9,12 +9,17 @@ repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
     maven("https://repo.extendedclip.com/releases/")
+    maven("https://repo.opencollab.dev/main/") {
+        content { includeGroupByRegex("org\\.(geysermc|cloudburstmc).*") }
+    }
 }
 
 dependencies {
     implementation(project(":core"))
     compileOnly("io.papermc.paper:paper-api:$minecraftVersion.build.135-stable")
     compileOnly("me.clip:placeholderapi:2.12.3") { isTransitive = false }
+    // 正式版の配布がなく、SNAPSHOT だけが公開されている
+    compileOnly("org.geysermc.geyser:api:2.13.0-SNAPSHOT")
 
     testImplementation("io.papermc.paper:paper-api:$minecraftVersion.build.135-stable")
     testImplementation(platform("org.junit:junit-bom:6.0.0"))

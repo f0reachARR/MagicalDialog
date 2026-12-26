@@ -16,17 +16,19 @@ public final class DialogService {
     private final PackSender packs;
     private final PlayerContext.Factory contexts;
     private final boolean hoverEffects;
+    private final BedrockScreen bedrock;
     private final SessionStore sessions = new SessionStore();
 
     public DialogService(
         final DialogLibrary library, final DialogFactory factory, final PackSender packs,
-        final PlayerContext.Factory contexts, final boolean hoverEffects
+        final PlayerContext.Factory contexts, final boolean hoverEffects, final BedrockScreen bedrock
     ) {
         this.library = library;
         this.factory = factory;
         this.packs = packs;
         this.contexts = contexts;
         this.hoverEffects = hoverEffects;
+        this.bedrock = bedrock;
     }
 
     public boolean has(final String id) {
@@ -38,7 +40,11 @@ public final class DialogService {
         if (!has(id)) {
             return false;
         }
-        packs.ensure(player, () -> show(player, id, args), () -> player.sendMessage(Component.text(
+        if (bedrock.isBedrock(player)) {
+            show(player, id, args, true);
+            return true;
+        }
+        packs.ensure(player, () -> show(player, id, args, false), () -> player.sendMessage(Component.text(
             "リソースパックを適用できなかったため、ダイアログを表示できません", NamedTextColor.RED)));
         return true;
     }
@@ -52,14 +58,24 @@ public final class DialogService {
         return sessions;
     }
 
-    private void show(final Player player, final String id, final Map<String, String> args) {
+    private void show(
+        final Player player, final String id, final Map<String, String> args, final boolean onBedrock
+    ) {
         final CompiledDialog dialog = library.snapshot().dialogs().get(id);
         if (dialog == null) {
             return;
         }
         final Session session = sessions.create(dialog, args);
-        player.showDialog(factory.create(session, contexts.create(player, session.args(), Map.of()),
-            hoverEffects ? HoverOverlay.forPlayer(player) : null));
+        final PlayerContext context = contexts.create(player, session.args(), Map.of());
+        if (onBedrock && bedrock.supports(id)) {
+            bedrock.show(player, session, context);
+        } else if (onBedrock) {
+            // Java 版のパックが使えず絵は文字化けするので、入力欄とボタンだけを Geyser に変換してもらう
+            player.showDialog(factory.create(session, context, Component.empty()));
+        } else {
+            player.showDialog(factory.create(session, context, factory.canvas(session, context,
+                hoverEffects ? HoverOverlay.forPlayer(player) : null)));
+        }
         sessions.put(player.getUniqueId(), session);
     }
 }

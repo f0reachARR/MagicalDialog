@@ -7,6 +7,7 @@ import dev.f0reach.magicaldialog.placeholder.PlayerContext;
 import io.papermc.paper.connection.PlayerGameConnection;
 import io.papermc.paper.dialog.DialogResponseView;
 import io.papermc.paper.event.player.PlayerCustomClickEvent;
+import java.util.Map;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -61,6 +62,16 @@ public final class DialogListener implements Listener {
             if (action != null) {
                 actions.run(player, session, action, context);
             }
+        });
+    }
+
+    /** 統合版の画面で要素が押されたとき。Java 版と同じく、最後に表示した画面からのものだけを受け付ける。 */
+    public void click(final Player player, final Session shown, final String element) {
+        service.sessions().find(player.getUniqueId(), shown.token()).ifPresent(session -> {
+            final PlayerContext context = contexts.create(player, session.args(), Map.of());
+            session.dialog().design().element(element)
+                .filter(e -> e.hasAction() && Conditions.test(e.when(), context))
+                .ifPresent(e -> actions.run(player, session, e.action(), context));
         });
     }
 

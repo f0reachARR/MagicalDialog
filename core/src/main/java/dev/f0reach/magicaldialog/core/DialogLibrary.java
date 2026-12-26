@@ -1,6 +1,8 @@
 package dev.f0reach.magicaldialog.core;
 
 import com.google.gson.JsonObject;
+import dev.f0reach.magicaldialog.core.bedrock.BedrockPack;
+import dev.f0reach.magicaldialog.core.bedrock.BedrockPackBuilder;
 import dev.f0reach.magicaldialog.core.design.Design;
 import dev.f0reach.magicaldialog.core.design.DesignStore;
 import dev.f0reach.magicaldialog.core.design.DesignValidator;
@@ -18,24 +20,28 @@ import java.util.logging.Logger;
 
 /** 保存済みダイアログと、そこから作ったリソースパック。両者は常に同じ版の組で公開する。 */
 public final class DialogLibrary {
-    public record Snapshot(Map<String, CompiledDialog> dialogs, byte[] pack, String hash) {
+    public record Snapshot(Map<String, CompiledDialog> dialogs, byte[] pack, String hash, BedrockPack bedrock) {
     }
 
     private final DesignStore store;
     private final boolean allowConsole;
     private final boolean hoverEffects;
+    private final boolean bedrock;
     private final Logger logger;
     private volatile Snapshot snapshot;
     private volatile Snapshot previous;
 
+    /** @param bedrock 統合版用のパックも作るか */
     public DialogLibrary(
-        final DesignStore store, final boolean allowConsole, final boolean hoverEffects, final Logger logger
+        final DesignStore store, final boolean allowConsole, final boolean hoverEffects, final boolean bedrock,
+        final Logger logger
     ) {
         this.store = store;
         this.allowConsole = allowConsole;
         this.hoverEffects = hoverEffects;
+        this.bedrock = bedrock;
         this.logger = logger;
-        this.snapshot = snapshot(new PackBuilder(hoverEffects), Map.of());
+        this.snapshot = snapshot(new PackBuilder(hoverEffects), new BedrockPackBuilder(), Map.of());
     }
 
     public Snapshot snapshot() {
@@ -58,6 +64,7 @@ public final class DialogLibrary {
 
     public synchronized void reload() throws IOException {
         final PackBuilder pack = new PackBuilder(hoverEffects);
+        final BedrockPackBuilder bedrockPack = new BedrockPackBuilder();
         final Map<String, CompiledDialog> dialogs = new TreeMap<>();
         for (final String id : store.ids()) {
             try {
@@ -67,11 +74,14 @@ public final class DialogLibrary {
                     throw new InvalidDesignException("ディレクトリ名と ID が一致しません: " + design.id());
                 }
                 dialogs.put(id, pack.add(design, key -> store.readLayer(id, key)));
+                if (bedrock && BedrockPackBuilder.supports(design)) {
+                    bedrockPack.add(design, key -> store.readLayer(id, key));
+                }
             } catch (final InvalidDesignException | IOException | RuntimeException e) {
                 logger.log(Level.WARNING, "ダイアログ " + id + " を読み込めません: " + e.getMessage());
             }
         }
-        final Snapshot next = snapshot(pack, dialogs);
+        final Snapshot next = snapshot(pack, bedrockPack, dialogs);
         if (!next.hash().equals(snapshot.hash())) {
             previous = snapshot;
         }
@@ -104,11 +114,13 @@ public final class DialogLibrary {
         reload();
     }
 
-    private static Snapshot snapshot(final PackBuilder builder, final Map<String, CompiledDialog> dialogs) {
+    private static Snapshot snapshot(
+        final PackBuilder builder, final BedrockPackBuilder bedrock, final Map<String, CompiledDialog> dialogs
+    ) {
         final byte[] pack = builder.build();
         try {
             final String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(pack));
-            return new Snapshot(Map.copyOf(dialogs), pack, hash);
+            return new Snapshot(Map.copyOf(dialogs), pack, hash, bedrock.build());
         } catch (final NoSuchAlgorithmException e) {
             throw new AssertionError(e);
         }

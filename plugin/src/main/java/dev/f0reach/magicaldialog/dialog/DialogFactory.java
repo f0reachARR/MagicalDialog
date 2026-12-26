@@ -29,12 +29,15 @@ public final class DialogFactory {
     }
 
     /** @param overlay ホバー表示の包み方。使えない相手なら null */
-    Dialog create(
+    Component canvas(
         final Session session, final RenderContext context, final Function<Component, HoverEvent<?>> overlay
     ) {
-        final Design design = session.dialog().design();
-        final Component canvas = composer.compose(session.dialog(), context, new CanvasComposer.Interactions(
+        return composer.compose(session.dialog(), context, new CanvasComposer.Interactions(
             element -> click(element.action(), new ClickPayload(session.token(), element.id()), context), overlay));
+    }
+
+    Dialog create(final Session session, final RenderContext context, final Component canvas) {
+        final Design design = session.dialog().design();
         final DialogBase base = DialogBase.builder(Component.empty())
             .externalTitle(Component.text(design.title().isBlank() ? design.id() : design.title()))
             .canCloseWithEscape(design.closeOnEscape())
