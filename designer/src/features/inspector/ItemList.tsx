@@ -1,5 +1,6 @@
 import { Button, Card, CloseButton, Group, Stack, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
+import { t } from '../../i18n'
 
 interface Props<T> {
   items: T[]
@@ -21,7 +22,7 @@ export function ItemList<T>({ items, title, addLabel, create, onChange, children
             <Text size="xs" fw={600} truncate>{title(item)}</Text>
             <CloseButton
               size="sm"
-              aria-label={`${title(item)} を削除`}
+              aria-label={t.removeItem(title(item))}
               onClick={() => onChange(items.filter((_, j) => j !== i), '')}
             />
           </Group>

@@ -85,6 +85,7 @@ tasks {
     jar {
         archiveBaseName.set("MagicalDialog")
         from(project(":core").sourceSets.main.map { it.output })
+        from(rootProject.files("LICENSE", "THIRD_PARTY_NOTICES.md")) { into("licenses") }
     }
     test {
         useJUnitPlatform()

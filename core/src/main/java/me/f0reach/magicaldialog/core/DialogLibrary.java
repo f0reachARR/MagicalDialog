@@ -16,6 +16,7 @@ import me.f0reach.magicaldialog.core.design.DesignStore;
 import me.f0reach.magicaldialog.core.design.DesignValidator;
 import me.f0reach.magicaldialog.core.design.InvalidDesignException;
 import me.f0reach.magicaldialog.core.design.StaleDesignException;
+import me.f0reach.magicaldialog.core.message.Text;
 import me.f0reach.magicaldialog.core.pack.CompiledDialog;
 import me.f0reach.magicaldialog.core.pack.PackBuilder;
 
@@ -84,14 +85,14 @@ public final class DialogLibrary {
                 final Design design = DesignStore.parse(store.readRaw(id));
                 DesignValidator.validate(design, allowConsole);
                 if (!id.equals(design.id())) {
-                    throw new InvalidDesignException("ディレクトリ名と ID が一致しません: " + design.id());
+                    throw new InvalidDesignException(Text.DIRECTORY_MISMATCH.of(design.id()));
                 }
                 dialogs.put(id, pack.add(design, key -> store.readLayer(id, key)));
                 if (bedrock && BedrockPackBuilder.supports(design)) {
                     bedrockPack.add(design, key -> store.readLayer(id, key));
                 }
             } catch (final InvalidDesignException | IOException | RuntimeException e) {
-                logger.log(Level.WARNING, "ダイアログ " + id + " を読み込めません: " + e.getMessage());
+                logger.log(Level.WARNING, Text.DIALOG_NOT_LOADED.of(id, e.getMessage()).toString());
             }
         }
         final Snapshot next = snapshot(pack, bedrockPack, dialogs);
@@ -111,15 +112,15 @@ public final class DialogLibrary {
         final Design design = DesignStore.parse(raw);
         DesignValidator.validate(design, allowConsole);
         if (!id.equals(design.id())) {
-            throw new InvalidDesignException("URL と本文の ID が一致しません");
+            throw new InvalidDesignException(Text.URL_MISMATCH.of());
         }
         for (final Design.Layer layer : design.layers()) {
             if (!layers.containsKey(layer.key())) {
-                throw new InvalidDesignException("レイヤー " + layer.key() + " の画像がありません");
+                throw new InvalidDesignException(Text.MISSING_LAYER_IMAGE.of(layer.key()));
             }
         }
         if (layers.size() != design.layers().size()) {
-            throw new InvalidDesignException("余分なレイヤー画像があります");
+            throw new InvalidDesignException(Text.EXTRA_LAYER_IMAGE.of());
         }
         if (!expected.equals(ANY_VERSION) && !expected.equals(store.version(id))) {
             throw new StaleDesignException();

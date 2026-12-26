@@ -1,156 +1,131 @@
 # MagicalDialog
 
-Minecraft のダイアログに、画像・自由配置の文字・クリック領域を置くための Paper プラグインと Web デザイナーです。
-デザイナーはプラグインに同梱されていて、ブラウザで編集して保存すると、リソースパックの生成と配布まで自動で行われます。
+[日本語](README.ja.md)
 
-対応環境は Paper 26.2 以降と Java 25 です。クライアント側の Mod は要りません。
+A Paper plugin and web designer for Minecraft dialogs with images, freely placed text and clickable areas.
+Draw a dialog in your browser and press Save. The plugin then builds the resource pack and sends it to players.
 
-## 使い方
+![A server menu with six tiles. The Lobby tile is highlighted, and its description is shown on the left.](docs/screenshot.png)
 
-1. `./gradlew build` で `plugin/build/libs/MagicalDialog-<version>.jar` を作り、サーバーの `plugins/` に入れます。ビルドには Node.js と pnpm も必要です。
-2. HTTP 用のポート（既定は TCP 8123）を、プレイヤーと編集者のブラウザから接続できるようにします。
-3. ゲーム内で `/magicaldialog editor` を実行し、表示されたリンクを開きます。
-4. 「見本から作成」で編集を始め、保存後に「ゲームで見る」で確認します。
+## Why use it
 
-| コマンド | 内容 | 権限 |
+- **No hand-written JSON or font files.** Place panels, text, buttons and images by dragging them.
+- **Hover effects anywhere on the canvas.** Point at a tile and its description can appear on the other side of the dialog.
+- **Live text.** Show player names, levels, or any PlaceholderAPI value.
+- **No client mods.** It uses vanilla dialogs and a server resource pack.
+- **Bedrock Edition (experimental).** Players joining through Geyser see the same graphics.
+
+The designer and in-game messages are available in English and Japanese.
+
+## Requirements
+
+- Paper 26.2 or later, and Java 25
+- A TCP port (8123 by default) that players and editors can reach
+- Optional: [PlaceholderAPI](https://placeholderapi.com/) for placeholders, and [Geyser](https://geysermc.org/) for Bedrock players
+
+## Getting started
+
+1. Download the jar from [Releases](https://github.com/f0reachARR/MagicalDialog/releases) and put it in the server's `plugins` folder.
+2. Start the server and open TCP port 8123. You can change the port in `plugins/MagicalDialog/config.yml`.
+3. Run `/magicaldialog editor` in game and open the link.
+4. Choose **From sample**, edit it, and press **Save**. **Show in game** opens it on your screen.
+
+| Command | What it does | Permission |
 | --- | --- | --- |
-| `/magicaldialog open <id>` | 自分に表示 | `magicaldialog.open` |
-| `/magicaldialog open <id> <players> [key=value ...]` | 他の人に引数付きで表示 | `magicaldialog.admin` |
-| `/magicaldialog editor` | デザイナーのリンクを発行 | `magicaldialog.admin` |
-| `/magicaldialog list` / `reload` | 一覧 / ファイルから再読み込み | `magicaldialog.admin` |
+| `/magicaldialog open <id>` | Open a dialog for yourself | `magicaldialog.open` |
+| `/magicaldialog open <id> <players> [key=value ...]` | Open a dialog for others, with arguments | `magicaldialog.admin` |
+| `/magicaldialog editor` | Get a link to the designer | `magicaldialog.admin` |
+| `/magicaldialog list` / `reload` | List dialogs / reload them from disk | `magicaldialog.admin` |
 
-別名は `/mdialog` です。権限の既定はどちらも OP です。
+`/mdialog` is an alias. Both permissions are given to operators by default.
 
-## デザイナーで置けるもの
+## What you can place
 
-| 種類 | 描かれ方 |
+| Element | How it is drawn |
 | --- | --- |
-| パネル、テキスト、ボタン、画像 | ブラウザで画像に焼き込みます。フォント、角丸、半透明などを自由に使えます。 |
-| 動的テキスト | 開くたびにサーバーが内容を決め、ゲーム内のフォントで描きます。縦位置は 9px 刻みです。 |
-| クリック領域 | 見えないボタンです。パネルや画像にも直接クリック動作を付けられます。 |
-| ホバー表示 | ある要素にカーソルが乗っている間だけ出る、枠やパネル、文字、画像です。キャンバス内の好きな場所に置けます。 |
-| 標準の入力欄・ボタン | バニラの部品です。キャンバスの下に並びます。 |
+| Panel, text, button, image | Turned into images in your browser, so you can use any font, rounded corners and transparency. |
+| Live text | Filled in by the server each time the dialog opens, and drawn with the in-game font. Moves vertically in steps of 9px. |
+| Click area | An invisible button. Panels and images can also be clickable. |
+| Hover element | A panel, text or image shown only while the player points at another element. |
+| Standard inputs and buttons | Vanilla widgets, shown below the canvas. |
 
-動的テキスト、ツールチップ、コマンド、URL では次の値が使えます。
+You can use these values in live text, tooltips, commands and URLs:
 
 - `{player}` `{uuid}` `{world}` `{online}` `{max}` `{level}` `{health}` `{ping}` `{x}` `{y}` `{z}`
-- `{arg:名前}`：開くときに渡した引数
-- `{input:キー}`：標準の入力欄の値（標準ボタンのコマンド内だけ）
-- `%...%`：PlaceholderAPI（導入している場合）
+- `{arg:name}`: an argument given when the dialog was opened
+- `{input:key}`: the value of a standard input (only in commands of standard buttons)
+- `%...%`: PlaceholderAPI
 
-動的テキストとツールチップでは、MiniMessage の書式も使えます。`§` の書式コードは使えません。
-表示条件には権限と値の比較があり、`{arg:tab}` と組み合わせるとタブ切り替えを作れます。
+Live text and tooltips also support MiniMessage formatting. Legacy `§` codes are not supported.
+Elements can be shown only to players with a permission, or only when two values are equal. Combined with `{arg:tab}`, this lets you build tabs.
 
-## 仕組み
+## Before you install
 
-[Minecraft Dialogで凝ったUIを作りたい](https://qiita.com/0kq/items/d38e0901346579145c7d) と同じく、ビットマップフォントと負の送り幅を使います。
-そのうえで、位置を手で合わせずに済むよう、座標からテキストを計算で組み立てています。
+**Network.** The plugin runs its own HTTP server for the designer and the resource pack.
+Players' clients download the pack from it.
+The plugin does not collect statistics, and it does not contact any other server.
 
-- 本文の `plain_message` 1 個をキャンバスとみなします。画像は 256×256px 以下のグリフに分割し、すべて 1 行目に置きます。縦位置は `ascent = 11 - y`、横位置は 2 の累乗の空白文字の組み合わせで決まります。
-- クライアントは行を中央揃えにし、幅を超えると折り返します。そこで各行の送り幅の合計を固定し、行頭の位置が内容によって変わらないようにしています。
-- クリック領域は、要素と同じ大きさの透明なグリフです。
-- ホバー表示だけは、テキスト用シェーダーを使います。絵柄をツールチップの文字として送り、行き先を文字色に詰めて、シェーダーでキャンバス上の位置へ動かします。
+**Designer links.** Anyone with a designer link can change your dialogs.
+Links expire after 12 hours by default, or when the server restarts.
+The connection is plain HTTP. To edit over the internet, put it behind an HTTPS reverse proxy and set `web.public-url`.
 
-シェーダーは版ごとに用意し、パックの `overlays` で出し分けます。ホバー表示を使うダイアログがなければ、パックに入りません。
+**Commands.** Running commands from the console is off by default. If you turn it on, anyone with a designer link can set up arbitrary console commands.
+Clients only send the ID of the element that was clicked, so they cannot choose the command.
+However, players decide what `{input:...}` contains, so be careful when you use it in a command.
 
-計算の根拠は 26.2 のクライアントの実装です。`ClientSimulator`（テスト）がその手順を再現し、画素とクリック判定を検証しています。
+**Resource packs.** Hover effects replace the vanilla text shader.
+They conflict with other packs that do the same. If that happens, set `hover-effects` to `false`.
+If no dialog uses hover effects, the shader is not included.
 
-## 統合版（試作）
+## Limitations
 
-同じサーバーに [Geyser](https://geysermc.org/) があると、統合版の人にも同じ絵柄の画面を出します。Floodgate との併用もできます。
-ダイアログごとに標準フォームの見た目を差し替えるリソースパック（JSON UI）を作り、Geyser を通じて接続時に送ります。
+- Hover effects work on 26.2, 26.3, 26.4 and 26.4.1 clients. Other versions show the element's tooltip instead.
+- Hover elements cannot contain live text. They are also misplaced while a dialog is scrolled.
+- With advanced tooltips (F3+H) on, an item ID appears next to the cursor while hovering.
+- Images cannot be placed on top of live text.
+- Clicking on the canvas cannot submit standard inputs. Use a standard button for that.
+- After a click, the client draws a white outline around the canvas. An opaque background that reaches the corners hides it.
+- The warning icon at the top of the screen is part of vanilla and cannot be removed.
+- Large dialogs scroll on small screens. The designer can preview common screen sizes.
 
-- マウスでは指している間、タッチでは押している間、離れた場所に説明が出ます。離すと決定します。誤操作を防ぎたいときは、動作を「別のダイアログを開く」にして確認画面を挟みます。
-- 動的テキストは統合版のフォントで描かれ、色は 16 色のうち近いものになります。
-- 保存したデザインは、入り直した後に反映されます。それまでは標準のボタン一覧が出ます。
-- ツールチップだけを付けた要素の説明は出ません。説明を見せたいときはホバー表示を使います。
-- 画面は縮小されません。キャンバスが大きいと、小さい画面でははみ出します。
-- 入力欄か標準ボタンを使うダイアログでは、絵の部分を省き、入力欄とボタンだけを出します。
-- URL を開く動作とコピーは、チャットに内容を出す形になります。
-- Geyser がプロキシ側にある構成には対応していません。
+## Bedrock Edition (experimental)
 
-無効にするには、`config.yml` の `bedrock` を `false` にします。
+This works when [Geyser](https://geysermc.org/) runs on the same server, with or without Floodgate. It does not work with Geyser on a proxy.
 
-## 制約
+- Descriptions appear while pointing with a mouse, or while holding a finger on an element. Releasing the finger selects it.
+- Live text uses the Bedrock font and the closest of 16 colors.
+- Changes to a design appear after the player rejoins. Until then, they see a plain list of buttons.
+- Dialogs with standard inputs or standard buttons show no graphics, only those widgets.
+- Elements that only have a tooltip show nothing. Use a hover element instead.
+- Dialogs are not scaled down, so a large canvas may not fit on a small screen.
+- Links and text to copy are sent to the chat.
 
-- ホバー表示に対応するクライアントは 26.2、26.3、26.4、26.4.1 です。それ以外の版には、その要素のツールチップを代わりに出します。
-- ホバー表示に動的テキストは使えません。また、縦スクロールが起きる画面では位置がずれます。
-- 「高度なツールチップ」（F3+H）を有効にしていると、ホバー中にアイテム ID がカーソルの横に出ます。
-- テキスト用シェーダーを書き換える他のリソースパックとは競合します。その場合は `config.yml` の `hover-effects` を `false` にしてください。
-- 画像の上に動的テキストは置けますが、動的テキストの上に画像は置けません。
-- キャンバス上のクリックでは、標準の入力欄の値を送れません。クライアントの仕様によるもので、送信には標準ボタンを使います。
-- キャンバスをクリックすると、クライアントが外周に白い枠を描きます。背景が四隅まで不透明なら隠れます。角丸の背景では、何もない場所をクリックした後に四隅だけ見えます。
-- 画面上部の警告アイコンはバニラの仕様で、消せません。
-- 画面が小さいと縦スクロールになります。デザイナーの「画面」で確認できます。
+To turn this off, set `bedrock` to `false` in `config.yml`.
 
-## 安全性
-
-- デザイナーのリンクを持つ人は、ダイアログを自由に変更できます。リンクは既定で 12 時間、またはサーバーの再起動で失効します。
-- 通信は HTTP です。インターネット越しに編集する場合は、リバースプロキシで HTTPS にし、`web.public-url` を設定してください。
-- 「コンソールで実行」は既定で無効です。有効にすると、リンクを持つ人は任意のコンソールコマンドを仕込めます。
-- クライアントが送るのは押した要素の ID だけです。実行するコマンドは必ずサーバー側の定義から決まります。ただし `{input:...}` の中身はプレイヤーが自由に決められるため、コマンドに使う場合は注意してください。
-
-## 他のプラグインとの連携
+## For developers
 
 ```java
 MagicalDialogPlugin dialogs = JavaPlugin.getPlugin(MagicalDialogPlugin.class);
 dialogs.openDialog(player, "shop", Map.of("tab", "weapons"));
 
 @EventHandler
-void onAction(DialogActionEvent event) { // 動作「プラグインにイベントを送る」
+void onAction(DialogActionEvent event) { // the "Send an event to plugins" action
     if (event.getAction().equals("buy_sword")) { /* ... */ }
 }
 ```
 
-## 開発
+To build the plugin, you need Java 25, Node.js and pnpm. Run `./gradlew build`; the jar is written to `plugin/build/libs`.
+The project structure, tests, and steps for supporting a new client version are described in the [Japanese README](README.ja.md#開発).
 
-```sh
-./gradlew :plugin:runServer      # プラグイン入りのテストサーバー
-./gradlew test                   # サーバー側のテスト
-cd designer
-pnpm dev                         # デザイナー。API は 127.0.0.1:8123 へ中継される
-pnpm test                        # デザイナー側のテスト
-pnpm e2e                         # ブラウザーでの操作から保存までのテスト。Chrome が必要
-```
+The technique is based on [this article by 0kq](https://qiita.com/0kq/items/d38e0901346579145c7d) (in Japanese), which combines bitmap fonts with negative spacing.
 
-`pnpm e2e` は、Minecraft を起動せずに本物の API とデザイナーだけを動かします。
-ゲーム内の表示と統合版の動作は自動テストの対象外なので、描画やパックを変えたときは実機で確かめます。
+## AI disclosure
 
-`pnpm dev` の画面を使うときは、`/magicaldialog editor` のリンクの `#token=...` を開発用 URL の末尾に付けます。
+Most of this project was written by generative AI (Claude), including the code, this README and the icons in the sample dialog.
+A human set the requirements, made the design decisions and tested it in game.
 
-### 構成
+## License
 
-```
-core/      Bukkit に依存しない処理
-  design/    デザインの型、検証、保存
-  pack/      リソースパックの生成、版ごとのシェーダー
-  canvas/    キャンバスのテキストの組み立て
-  text/      文字幅、折り返し、テンプレート
-  bedrock/   統合版用のパックとフォームの内容
-plugin/    Paper との接続
-  dialog/    表示、クリックの検証
-  action/    アクションの実行
-  pack/      パックの送信
-  bedrock/   Geyser との接続
-  web/       HTTP サーバー、API
-  command/ config/ placeholder/ api/
-designer/  Web デザイナー（React、Mantine、zustand）
-  src/model/      型と座標計算。画面に依存しない
-  src/render/     Canvas への描画、画像への焼き込み
-  src/store/      編集中の状態、サーバーとのやり取り
-  src/features/   画面の部品（toolbar、sidebar、stage、inspector）
-  src/components/ 共通の入力部品
-```
+[MIT](LICENSE). Some bundled files have other licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-デザインの項目を増やすときは、`core` の `Design` と `DesignValidator`、`designer` の `model/types.ts` を揃えて変更します。
-
-### 新しいクライアントに対応する
-
-1. バニラの `assets/minecraft/shaders/core/text.vsh` を、`core/src/main/resources/shaders/text-<版>.vsh` に置きます。
-2. 既存の版と同じように、`hover.glsl` の読み込みと `main` 末尾の処理を足します。
-3. `ClientVersion` に、パック形式とプロトコル番号を 1 行加えます。
-4. 実際のクライアントで、ホバー表示の位置と、チャットや看板の文字が崩れないことを確かめます。
-
-動的テキストの文字幅表は、バニラのフォントが変わったときに `tools/gen_widths.py` で作り直します。
-
-同梱フォント（DotGothic16、RocknRoll One、Noto Sans JP）のライセンスは SIL Open Font License 1.1 です。
+This is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.

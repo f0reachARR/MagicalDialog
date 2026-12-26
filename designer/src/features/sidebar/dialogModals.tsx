@@ -4,17 +4,18 @@ import { useState, type FormEvent } from 'react'
 import { attempt } from '../../components/notify'
 import { isDirty, useEditor } from '../../store/editor'
 import { createDialog, remove, useWorkspace, type Source } from '../../store/workspace'
+import { t } from '../../i18n'
 
 const ID = /^[a-z0-9_-]{1,64}$/
-const TITLES: Record<Source, string> = { sample: '見本から作成', empty: '空で作成', copy: '複製' }
+const TITLES: Record<Source, string> = { sample: t.createFromSample, empty: t.createEmpty, copy: t.duplicate }
 
 /** 未保存の変更があれば確認してから進む。 */
 export function confirmLeave(next: () => void) {
   if (!isDirty(useEditor.getState())) return next()
   modals.openConfirmModal({
-    title: '変更が保存されていません',
-    children: <Text size="sm">このまま進むと、保存していない変更は失われます。</Text>,
-    labels: { confirm: '破棄して進む', cancel: '編集に戻る' },
+    title: t.unsavedChanges,
+    children: <Text size="sm">{t.unsavedWarning}</Text>,
+    labels: { confirm: t.discard, cancel: t.backToEditing },
     confirmProps: { color: 'red' },
     onConfirm: next,
   })
@@ -25,8 +26,8 @@ function CreateForm({ source, onDone }: { source: Source; onDone: () => void }) 
   const [error, setError] = useState<string | null>(null)
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!ID.test(id)) return setError('英小文字・数字・_・- を使い、1〜64 文字にしてください')
-    if (useWorkspace.getState().dialogs.some((d) => d.id === id)) return setError(`${id} はすでに存在します`)
+    if (!ID.test(id)) return setError(t.badId)
+    if (useWorkspace.getState().dialogs.some((d) => d.id === id)) return setError(t.alreadyExists(id))
     createDialog(id, source)
     onDone()
   }
@@ -35,8 +36,8 @@ function CreateForm({ source, onDone }: { source: Source; onDone: () => void }) 
       <Stack>
         <TextInput
           data-autofocus
-          label="ダイアログの ID"
-          description="コマンドで開くときに使います"
+          label={t.dialogId}
+          description={t.dialogIdHint}
           value={id}
           error={error}
           onChange={(e) => {
@@ -45,7 +46,7 @@ function CreateForm({ source, onDone }: { source: Source; onDone: () => void }) 
           }}
         />
         <Button type="submit" size="sm">
-          作成
+          {t.create}
         </Button>
       </Stack>
     </form>
@@ -66,10 +67,10 @@ export function openCreateModal(source: Source) {
 
 export function openRemoveModal(id: string) {
   modals.openConfirmModal({
-    title: `${id} を削除しますか？`,
-    children: <Text size="sm">この操作は取り消せません。</Text>,
-    labels: { confirm: '削除', cancel: 'キャンセル' },
+    title: t.removeQuestion(id),
+    children: <Text size="sm">{t.cannotUndo}</Text>,
+    labels: { confirm: t.remove, cancel: t.cancel },
     confirmProps: { color: 'red' },
-    onConfirm: () => void attempt(remove, `${id} を削除しました`),
+    onConfirm: () => void attempt(remove, t.removed(id)),
   })
 }

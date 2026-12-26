@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import me.f0reach.magicaldialog.core.design.Design;
 import me.f0reach.magicaldialog.core.design.InvalidDesignException;
+import me.f0reach.magicaldialog.core.message.Text;
 import net.kyori.adventure.key.Key;
 
 /**
@@ -129,7 +130,7 @@ final class GlyphSheet {
     private char define(final BufferedImage image, final int height, final int ascent)
         throws IOException, InvalidDesignException {
         if (next > LAST) {
-            throw new InvalidDesignException("画像の分割数が上限を超えました。解像度を下げてください");
+            throw new InvalidDesignException(Text.TOO_MANY_GLYPHS.of());
         }
         final char character = next++;
         final String name = "font/" + design.id() + "/" + Integer.toHexString(character) + ".png";

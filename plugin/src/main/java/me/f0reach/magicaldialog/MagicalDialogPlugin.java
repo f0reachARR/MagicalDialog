@@ -12,6 +12,7 @@ import me.f0reach.magicaldialog.config.PluginConfig;
 import me.f0reach.magicaldialog.core.DialogLibrary;
 import me.f0reach.magicaldialog.core.canvas.CanvasComposer;
 import me.f0reach.magicaldialog.core.design.DesignStore;
+import me.f0reach.magicaldialog.core.message.Text;
 import me.f0reach.magicaldialog.core.text.FontMetrics;
 import me.f0reach.magicaldialog.core.text.LiveTextLayout;
 import me.f0reach.magicaldialog.dialog.BedrockScreen;
@@ -46,7 +47,7 @@ public final class MagicalDialogPlugin extends JavaPlugin {
             library.reload();
             web = new WebServer(config, library, tokens, new Gateway(), getLogger());
         } catch (final IOException e) {
-            getLogger().log(Level.SEVERE, "起動できません。web.port が他のプロセスと重複していないか確認してください", e);
+            getLogger().log(Level.SEVERE, Text.CANNOT_START.of().toString(), e);
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
@@ -66,7 +67,7 @@ public final class MagicalDialogPlugin extends JavaPlugin {
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
             event.registrar().register(command.node(), "MagicalDialog", List.of("mdialog")));
         web.start();
-        getLogger().info(library.snapshot().dialogs().size() + " 個のダイアログを読み込みました。HTTP ポート: " + web.port());
+        getLogger().info(Text.STARTED.of(library.snapshot().dialogs().size(), web.port()).toString());
     }
 
     /** Geyser が無いときは、その API を参照するクラスを読み込まないよう、呼ばないこと。 */
@@ -75,7 +76,7 @@ public final class MagicalDialogPlugin extends JavaPlugin {
             return new GeyserScreen(this, library);
         } catch (final RuntimeException | LinkageError e) {
             // Geyser の更新で API が変わっても、Java 版の表示まで止めない
-            getLogger().log(Level.WARNING, "この版の Geyser とは連携できないため、統合版の専用画面を無効にします", e);
+            getLogger().log(Level.WARNING, Text.GEYSER_UNSUPPORTED.of().toString(), e);
             return BedrockScreen.NONE;
         }
     }

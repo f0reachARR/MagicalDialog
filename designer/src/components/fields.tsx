@@ -1,5 +1,6 @@
 import { Checkbox, ColorInput, Group, NumberInput, SegmentedControl, Select, Text } from '@mantine/core'
 import { useEffect, useState, type ReactNode } from 'react'
+import { t } from '../i18n'
 
 export type Options<T extends string> = readonly (readonly [T, string])[]
 
@@ -117,14 +118,14 @@ export function OptionalColorField(props: ColorFieldProps<string | null> & { fal
     <Group gap="xs" align="center" wrap="nowrap">
       <Checkbox
         size="xs"
-        aria-label={`${label}を使う`}
+        aria-label={t.useColor(label)}
         checked={value !== null}
         onChange={(e) => (e.currentTarget.checked ? onChange(fallback) : onClear())}
       />
       <div style={{ flex: 1, minWidth: 0 }}>
         {value === null ? (
           <Text size="xs" c="dimmed">
-            {label}なし
+            {t.noColor(label)}
           </Text>
         ) : (
           <ColorField {...props} value={value} />

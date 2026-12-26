@@ -8,6 +8,7 @@ import type { Design } from '../../model/types'
 import { BUILTIN_FONTS } from '../../render/assets'
 import { importFont } from '../toolbar/assets'
 import { ALIGN, type FieldProps } from './shared'
+import { t } from '../../i18n'
 
 export function BoxFields({ design, element: e, set }: FieldProps & { design: Design }) {
   const fonts = [
@@ -19,35 +20,35 @@ export function BoxFields({ design, element: e, set }: FieldProps & { design: De
   ]
   return (
     <>
-      <Section title="文字">
-        <Textarea label="内容" autosize minRows={2} value={e.text ?? ''} onChange={(ev) => set('text')(ev.currentTarget.value)} />
-        <SelectField label="フォント" value={e.font ?? fonts[0][0]} options={fonts} onChange={set('font')} />
+      <Section title={t.text}>
+        <Textarea label={t.content} autosize minRows={2} value={e.text ?? ''} onChange={(ev) => set('text')(ev.currentTarget.value)} />
+        <SelectField label={t.font} value={e.font ?? fonts[0][0]} options={fonts} onChange={set('font')} />
         <FilePicker accept=".ttf,.otf,.woff,.woff2" onPick={(file) => importFont(file, e.id)}>
-          {(props) => <Button variant="subtle" {...props}>フォントファイルを追加</Button>}
+          {(props) => <Button variant="subtle" {...props}>{t.addFont}</Button>}
         </FilePicker>
-        <SegmentField label="揃え" value={e.align ?? 'center'} options={ALIGN} onChange={set('align')} />
+        <SegmentField label={t.align} value={e.align ?? 'center'} options={ALIGN} onChange={set('align')} />
         <SegmentField
-          label="縦位置"
+          label={t.verticalAlign}
           value={e.valign ?? 'middle'}
-          options={[['top', '上'], ['middle', '中央'], ['bottom', '下']]}
+          options={[['top', t.top], ['middle', t.middle], ['bottom', t.bottom]]}
           onChange={set('valign')}
         />
         <SimpleGrid cols={2} spacing="xs">
-          <NumberField label="大きさ" value={e.size ?? 10} min={4} max={200} step={0.5} onChange={set('size')} />
-          <ColorField label="色" alpha value={e.color ?? '#ffffff'} onChange={set('color')} />
-          <CheckField label="太字" value={!!e.bold} onChange={set('bold')} />
-          <CheckField label="影" value={!!e.shadow} onChange={set('shadow')} />
+          <NumberField label={t.size} value={e.size ?? 10} min={4} max={200} step={0.5} onChange={set('size')} />
+          <ColorField label={t.color} alpha value={e.color ?? '#ffffff'} onChange={set('color')} />
+          <CheckField label={t.bold} value={!!e.bold} onChange={set('bold')} />
+          <CheckField label={t.shadow} value={!!e.shadow} onChange={set('shadow')} />
         </SimpleGrid>
       </Section>
-      <Section title="塗りと枠">
-        <OptionalColorField label="塗り" alpha value={e.fill ?? null} fallback="#2d3b35" onChange={set('fill')} onClear={() => set('fill')(null)} />
-        <OptionalColorField label="塗り（下端）" alpha value={e.fill2 ?? null} fallback="#1a2420" onChange={set('fill2')} onClear={() => set('fill2')(null)} />
-        <OptionalColorField label="枠" alpha value={e.stroke ?? null} fallback="#8a9a90" onChange={set('stroke')} onClear={() => set('stroke')(null)} />
+      <Section title={t.fillAndStroke}>
+        <OptionalColorField label={t.fill} alpha value={e.fill ?? null} fallback="#2d3b35" onChange={set('fill')} onClear={() => set('fill')(null)} />
+        <OptionalColorField label={t.fillBottom} alpha value={e.fill2 ?? null} fallback="#1a2420" onChange={set('fill2')} onClear={() => set('fill2')(null)} />
+        <OptionalColorField label={t.stroke} alpha value={e.stroke ?? null} fallback="#8a9a90" onChange={set('stroke')} onClear={() => set('stroke')(null)} />
         <SimpleGrid cols={2} spacing="xs">
-          <NumberField label="枠の太さ" value={e.strokeWidth ?? 1} min={0} max={50} step={0.5} onChange={set('strokeWidth')} />
-          <NumberField label="角丸" value={e.radius ?? 0} min={0} max={200} onChange={set('radius')} />
+          <NumberField label={t.strokeWidth} value={e.strokeWidth ?? 1} min={0} max={50} step={0.5} onChange={set('strokeWidth')} />
+          <NumberField label={t.radius} value={e.radius ?? 0} min={0} max={200} onChange={set('radius')} />
         </SimpleGrid>
-        <CheckField label="縁を立体的にする" value={!!e.bevel} onChange={set('bevel')} />
+        <CheckField label={t.bevel} value={!!e.bevel} onChange={set('bevel')} />
       </Section>
     </>
   )

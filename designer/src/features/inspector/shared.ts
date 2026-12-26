@@ -1,10 +1,11 @@
 import type { Options } from '../../components/fields'
 import type { DesignElement } from '../../model/types'
+import { t } from '../../i18n'
 
 export const ALIGN: Options<'left' | 'center' | 'right'> = [
-  ['left', '左'],
-  ['center', '中央'],
-  ['right', '右'],
+  ['left', t.left],
+  ['center', t.center],
+  ['right', t.right],
 ]
 
 export type SetField = <K extends keyof DesignElement>(key: K) => (value: DesignElement[K]) => void

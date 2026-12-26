@@ -3,6 +3,7 @@ package me.f0reach.magicaldialog.dialog;
 import java.util.Map;
 import me.f0reach.magicaldialog.core.DialogLibrary;
 import me.f0reach.magicaldialog.core.bedrock.BedrockForm;
+import me.f0reach.magicaldialog.core.message.Text;
 import me.f0reach.magicaldialog.core.pack.CompiledDialog;
 import me.f0reach.magicaldialog.pack.PackSender;
 import me.f0reach.magicaldialog.placeholder.PlayerContext;
@@ -49,7 +50,7 @@ public final class DialogService {
             return true;
         }
         packs.ensure(player, snapshot.hash(), () -> show(player, dialog, args), () -> player.sendMessage(
-            Component.text("リソースパックを適用できなかったため、ダイアログを表示できません", NamedTextColor.RED)));
+            Component.text(Text.PACK_REQUIRED.of().in(player.locale()), NamedTextColor.RED)));
         return true;
     }
 

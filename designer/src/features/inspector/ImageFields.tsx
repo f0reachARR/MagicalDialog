@@ -4,18 +4,19 @@ import { FilePicker } from '../../components/FilePicker'
 import { Section } from '../../components/Section'
 import { importImage } from '../toolbar/assets'
 import type { FieldProps } from './shared'
+import { t } from '../../i18n'
 
 export const ImageFields = ({ element: e, set }: FieldProps) => (
-  <Section title="画像">
+  <Section title={t.image}>
     <FilePicker accept="image/*" onPick={(file) => importImage(file, e.id)}>
-      {(props) => <Button variant="default" {...props}>画像を差し替える</Button>}
+      {(props) => <Button variant="default" {...props}>{t.replaceImage}</Button>}
     </FilePicker>
     <SelectField
-      label="収め方"
+      label={t.fit}
       value={e.fit ?? 'contain'}
-      options={[['contain', '全体を収める'], ['cover', '枠を埋める'], ['stretch', '引き伸ばす']]}
+      options={[['contain', t.fitContain], ['cover', t.fitCover], ['stretch', t.fitStretch]]}
       onChange={set('fit')}
     />
-    <CheckField label="ドット絵として拡大" value={!!e.pixelated} onChange={set('pixelated')} />
+    <CheckField label={t.pixelated} value={!!e.pixelated} onChange={set('pixelated')} />
   </Section>
 )

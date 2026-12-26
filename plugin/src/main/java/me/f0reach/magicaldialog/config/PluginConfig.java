@@ -10,6 +10,7 @@ public record PluginConfig(Web web, Pack pack, boolean consoleActions, boolean h
     public record Web(String bind, int port, String publicUrl, Duration tokenLifetime) {
     }
 
+    /** @param prompt 空なら null。プレイヤーの言語の既定文を使う */
     public record Pack(boolean sendOnJoin, boolean required, Component prompt) {
     }
 
@@ -27,9 +28,13 @@ public record PluginConfig(Web web, Pack pack, boolean consoleActions, boolean h
             new Pack(
                 config.getBoolean("pack.send-on-join", true),
                 config.getBoolean("pack.required", false),
-                MiniMessage.miniMessage().deserialize(config.getString("pack.prompt", ""))),
+                prompt(config.getString("pack.prompt", ""))),
             config.getBoolean("console-actions", false),
             config.getBoolean("hover-effects", true),
             config.getBoolean("bedrock", true));
+    }
+
+    private static Component prompt(final String text) {
+        return text.isBlank() ? null : MiniMessage.miniMessage().deserialize(text);
     }
 }

@@ -1,8 +1,11 @@
 package me.f0reach.magicaldialog.core.design;
 
+import me.f0reach.magicaldialog.core.message.MessageException;
+import me.f0reach.magicaldialog.core.message.Text;
+
 /** 編集を始めた後に、別の人が同じダイアログを保存または削除していた。 */
-public final class StaleDesignException extends Exception {
+public final class StaleDesignException extends MessageException {
     public StaleDesignException() {
-        super("編集中に、別の画面から同じダイアログが保存または削除されました");
+        super(Text.STALE_DESIGN.of());
     }
 }

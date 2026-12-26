@@ -1,19 +1,20 @@
 import { TextInput } from '@mantine/core'
 import { SelectField, type Options } from '../../components/fields'
 import type { Condition } from '../../model/types'
+import { t } from '../../i18n'
 
 const CONDITIONS: Options<Condition['type'] | 'always'> = [
-  ['always', '条件なし'],
-  ['permission', '権限がある'],
-  ['equals', '値が等しい'],
-  ['notEquals', '値が異なる'],
+  ['always', t.conditionAlways],
+  ['permission', t.conditionPermission],
+  ['equals', t.conditionEquals],
+  ['notEquals', t.conditionNotEquals],
 ]
 
 export function ConditionEditor({ value, onChange }: { value?: Condition; onChange: (value?: Condition) => void }) {
   return (
     <>
       <SelectField
-        label="条件"
+        label={t.condition}
         value={value?.type ?? 'always'}
         options={CONDITIONS}
         onChange={(type) =>
@@ -22,14 +23,14 @@ export function ConditionEditor({ value, onChange }: { value?: Condition; onChan
       />
       {value && (
         <TextInput
-          label={value.type === 'permission' ? '権限' : '左辺'}
+          label={value.type === 'permission' ? t.permission : t.leftValue}
           placeholder={value.type === 'permission' ? 'group.vip' : '{arg:tab}'}
           value={value.left}
           onChange={(e) => onChange({ ...value, left: e.currentTarget.value })}
         />
       )}
       {value && value.type !== 'permission' && (
-        <TextInput label="右辺" value={value.right} onChange={(e) => onChange({ ...value, right: e.currentTarget.value })} />
+        <TextInput label={t.rightValue} value={value.right} onChange={(e) => onChange({ ...value, right: e.currentTarget.value })} />
       )}
     </>
   )

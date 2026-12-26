@@ -2,25 +2,26 @@ import { Autocomplete, TextInput } from '@mantine/core'
 import { CheckField, SelectField, type Options } from '../../components/fields'
 import type { Action, ActionType } from '../../model/types'
 import { useWorkspace } from '../../store/workspace'
+import { t } from '../../i18n'
 
 const ACTIONS: Options<ActionType> = [
-  ['none', 'なし'],
-  ['command', 'プレイヤーがコマンドを実行'],
-  ['open', '別のダイアログを開く'],
-  ['close', '閉じる'],
-  ['url', 'URL を開く'],
-  ['copy', 'クリップボードにコピー'],
-  ['event', 'プラグインにイベントを送る'],
-  ['console', 'コンソールで実行'],
+  ['none', t.actionNone],
+  ['command', t.actionCommand],
+  ['open', t.actionOpen],
+  ['close', t.actionClose],
+  ['url', t.actionUrl],
+  ['copy', t.actionCopy],
+  ['event', t.actionEvent],
+  ['console', t.actionConsole],
 ]
 
 const VALUES: Partial<Record<ActionType, { label: string; placeholder: string }>> = {
-  command: { label: 'コマンド', placeholder: 'warp shop' },
-  console: { label: 'コマンド', placeholder: 'give {player} diamond' },
-  open: { label: 'ダイアログ', placeholder: 'shop' },
+  command: { label: t.command, placeholder: 'warp shop' },
+  console: { label: t.command, placeholder: 'give {player} diamond' },
+  open: { label: t.dialog, placeholder: 'shop' },
   url: { label: 'URL', placeholder: 'https://example.com' },
-  copy: { label: 'コピーする文字', placeholder: 'play.example.com' },
-  event: { label: 'イベント名', placeholder: 'buy_sword' },
+  copy: { label: t.copyText, placeholder: 'play.example.com' },
+  event: { label: t.eventName, placeholder: 'buy_sword' },
 }
 
 const CLOSABLE: ActionType[] = ['command', 'console', 'event']
@@ -33,7 +34,7 @@ export function ActionEditor({ value, onChange }: { value: Action; onChange: (ac
   return (
     <>
       <SelectField
-        label="動作"
+        label={t.action}
         value={value.type}
         options={ACTIONS.filter(([type]) => type !== 'console' || allowConsole || value.type === 'console')}
         onChange={(type) => onChange({ type, value: '', close: type === 'command' || type === 'close' })}
@@ -45,7 +46,7 @@ export function ActionEditor({ value, onChange }: { value: Action; onChange: (ac
         <TextInput {...field} value={value.value} onChange={(e) => setValue(e.currentTarget.value)} />
       )}
       {CLOSABLE.includes(value.type) && (
-        <CheckField label="実行時に閉じる" value={value.close} onChange={(close) => onChange({ ...value, close })} />
+        <CheckField label={t.closeOnRun} value={value.close} onChange={(close) => onChange({ ...value, close })} />
       )}
     </>
   )

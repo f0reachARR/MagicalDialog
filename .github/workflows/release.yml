@@ -1,0 +1,37 @@
+name: Release
+
+# v1.2.3 の形のタグを push すると、jar を付けたリリースを公開する
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: タグと gradle.properties の版が同じか確かめる
+        run: grep -Fx "version=${GITHUB_REF_NAME#v}" gradle.properties
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+        # 配布する jar に、他の実行が書いたキャッシュを使わない
+        with:
+          cache-disabled: true
+      - uses: pnpm/setup@v3
+        with:
+          working-directory: designer
+          runtime: node@24
+          require-lockfile: true
+      - run: ./gradlew build
+      - run: pnpm test && pnpm e2e
+        working-directory: designer
+      - run: gh release create "$GITHUB_REF_NAME" plugin/build/libs/*.jar --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

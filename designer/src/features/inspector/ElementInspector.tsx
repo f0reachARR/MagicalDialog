@@ -13,6 +13,7 @@ import { HoverEditor } from './HoverEditor'
 import { ImageFields } from './ImageFields'
 import { LiveFields } from './LiveFields'
 import type { SetField } from './shared'
+import { t } from '../../i18n'
 
 const ALWAYS = ''
 
@@ -21,12 +22,12 @@ function TimingFields({ design, element, set }: { design: Design; element: Desig
   const isTrigger = design.elements.some((e) => e.hoverOf === element.id)
   const triggers = design.elements.filter((e) => e.id !== element.id && canBeHovered(e))
   return (
-    <Section title="表示するとき">
+    <Section title={t.whenShown}>
       {isBaked(element) && !isTrigger && (
         <SelectField
-          label="カーソルが乗ったときだけ表示"
+          label={t.onlyOnHover}
           value={element.hoverOf ?? ALWAYS}
-          options={[[ALWAYS, 'しない'], ...triggers.map((e) => [e.id, e.name || e.type] as const)]}
+          options={[[ALWAYS, t.hoverNever], ...triggers.map((e) => [e.id, e.name || e.type] as const)]}
           onChange={(id) => set('hoverOf')(id || undefined)}
         />
       )}
@@ -45,17 +46,17 @@ export function ElementInspector({ design, element: e }: { design: Design; eleme
   const rowStep = e.type === 'live' ? 9 : 1
   return (
     <>
-      <Section title="要素">
-        <TextInput label="名前" value={e.name} onChange={(ev) => set('name')(ev.currentTarget.value)} />
+      <Section title={t.element}>
+        <TextInput label={t.name} value={e.name} onChange={(ev) => set('name')(ev.currentTarget.value)} />
         <SimpleGrid cols={2} spacing="xs">
           <NumberField label="X" {...geometry('x')} />
           <NumberField label="Y" step={rowStep} {...geometry('y')} />
-          <NumberField label="幅" min={1} max={2048} {...geometry('w')} />
-          <NumberField label="高さ" min={1} max={2048} step={rowStep} {...geometry('h')} />
+          <NumberField label={t.width} min={1} max={2048} {...geometry('w')} />
+          <NumberField label={t.height} min={1} max={2048} step={rowStep} {...geometry('h')} />
         </SimpleGrid>
         {isBaked(e) && (
           <NumberField
-            label="不透明度 %"
+            label={t.opacity}
             value={Math.round((e.opacity ?? 1) * 100)}
             min={0}
             max={100}
@@ -70,16 +71,16 @@ export function ElementInspector({ design, element: e }: { design: Design; eleme
 
       {canBeHovered(e) && (
         <>
-          <Section title="クリック">
+          <Section title={t.click}>
             <ActionEditor value={e.action ?? noAction()} onChange={set('action')} />
-            <Textarea label="ツールチップ" autosize value={e.tooltip ?? ''} onChange={(ev) => set('tooltip')(ev.currentTarget.value)} />
+            <Textarea label={t.tooltip} autosize value={e.tooltip ?? ''} onChange={(ev) => set('tooltip')(ev.currentTarget.value)} />
           </Section>
           <HoverEditor design={design} element={e} />
         </>
       )}
       <TimingFields design={design} element={e} set={set} />
       <Box p="sm">
-        <Button fullWidth variant="light" color="red" onClick={() => removeElement(e.id)}>要素を削除</Button>
+        <Button fullWidth variant="light" color="red" onClick={() => removeElement(e.id)}>{t.removeElement}</Button>
       </Box>
     </>
   )

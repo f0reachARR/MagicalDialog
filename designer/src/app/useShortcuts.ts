@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { copy, duplicate, paste, patchElement, redo, removeElement, select, selectedElement, undo, useEditor } from '../store/editor'
 import { runSaving } from '../features/toolbar/saving'
 import { save } from '../store/workspace'
+import { t } from '../i18n'
 
 /** 矢印キーで選択を動かす部品。 */
 const ARROWS = 'input, [role=option]'
@@ -40,7 +41,7 @@ export function useShortcuts() {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault()
-        runSaving(save, '保存しました')
+        runSaving(save, t.saved)
         return
       }
       const target = event.target as HTMLElement

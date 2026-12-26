@@ -8,10 +8,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import me.f0reach.magicaldialog.config.PluginConfig;
 import me.f0reach.magicaldialog.core.DialogLibrary;
+import me.f0reach.magicaldialog.core.message.Text;
 import me.f0reach.magicaldialog.web.PublicAddress;
 import net.kyori.adventure.resource.ResourcePackInfo;
 import net.kyori.adventure.resource.ResourcePackRequest;
 import net.kyori.adventure.resource.ResourcePackStatus;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -52,7 +55,8 @@ public final class PackSender implements Listener {
         player.sendResourcePacks(ResourcePackRequest.resourcePackRequest()
             .packs(info)
             .required(config.required())
-            .prompt(config.prompt())
+            .prompt(config.prompt() != null ? config.prompt()
+                : Component.text(Text.PACK_PROMPT.of().in(player.locale()), NamedTextColor.YELLOW))
             .replace(false)
             .callback((id, status, audience) -> {
                 // DISCARDED は、同じ ID の新しい要求に置き換えられたことを示す
@@ -64,7 +68,7 @@ public final class PackSender implements Listener {
                     applied.put(player.getUniqueId(), hash);
                 } else {
                     applied.remove(player.getUniqueId());
-                    plugin.getLogger().warning(player.getName() + " のリソースパック適用に失敗: " + status);
+                    plugin.getLogger().warning(Text.PACK_FAILED.of(player.getName(), status).toString());
                 }
                 player.getScheduler().run(plugin, task -> (ok ? then : failed).run(), null);
             })

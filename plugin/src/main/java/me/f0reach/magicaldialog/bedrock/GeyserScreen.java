@@ -9,6 +9,7 @@ import me.f0reach.magicaldialog.core.DialogLibrary;
 import me.f0reach.magicaldialog.core.bedrock.BedrockForm;
 import me.f0reach.magicaldialog.core.bedrock.BedrockPack;
 import me.f0reach.magicaldialog.core.design.Design;
+import me.f0reach.magicaldialog.core.message.Text;
 import me.f0reach.magicaldialog.dialog.BedrockScreen;
 import me.f0reach.magicaldialog.dialog.Session;
 import me.f0reach.magicaldialog.placeholder.PlayerContext;
@@ -51,7 +52,7 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
                 Files.delete(file);
             }
         } catch (final IOException e) {
-            plugin.getLogger().log(Level.WARNING, "統合版用の古いリソースパックを消せません", e);
+            plugin.getLogger().log(Level.WARNING, Text.OLD_PACK_NOT_DELETED.of().toString(), e);
         }
     }
 
@@ -64,7 +65,7 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
         try {
             event.register(prepare(pack));
         } catch (final IOException | RuntimeException e) {
-            plugin.getLogger().log(Level.WARNING, "統合版用のリソースパックを送れません", e);
+            plugin.getLogger().log(Level.WARNING, Text.BEDROCK_PACK_NOT_SENT.of().toString(), e);
         }
     }
 

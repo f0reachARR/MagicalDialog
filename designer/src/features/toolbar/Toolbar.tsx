@@ -7,10 +7,11 @@ import { addElement, isDirty, redo, undo, useEditor } from '../../store/editor'
 import { refresh, save, setPlayer, showInGame, useWorkspace } from '../../store/workspace'
 import { importImage } from './assets'
 import { runSaving } from './saving'
+import { t } from '../../i18n'
 
 function AddButtons({ disabled }: { disabled: boolean }) {
   return (
-    <Button.Group aria-label="要素の追加">
+    <Button.Group aria-label={t.addElements}>
       {PRESETS.map((p) => (
         <Button key={p.key} variant="default" disabled={disabled} onClick={() => addElement(p.make())}>
           {p.label}
@@ -19,7 +20,7 @@ function AddButtons({ disabled }: { disabled: boolean }) {
       <FilePicker accept="image/*" onPick={importImage}>
         {(props) => (
           <Button variant="default" disabled={disabled} {...props}>
-            画像
+            {t.image}
           </Button>
         )}
       </FilePicker>
@@ -32,13 +33,13 @@ function HistoryButtons() {
   const canRedo = useEditor((s) => s.future.length > 0)
   return (
     <ActionIcon.Group>
-      <Tooltip label="元に戻す（Ctrl+Z）">
-        <ActionIcon variant="default" size={30} aria-label="元に戻す" disabled={!canUndo} onClick={undo}>
+      <Tooltip label={t.undoHint}>
+        <ActionIcon variant="default" size={30} aria-label={t.undo} disabled={!canUndo} onClick={undo}>
           <IconArrowBackUp size={16} />
         </ActionIcon>
       </Tooltip>
-      <Tooltip label="やり直す（Ctrl+Shift+Z）">
-        <ActionIcon variant="default" size={30} aria-label="やり直す" disabled={!canRedo} onClick={redo}>
+      <Tooltip label={t.redoHint}>
+        <ActionIcon variant="default" size={30} aria-label={t.redo} disabled={!canRedo} onClick={redo}>
           <IconArrowForwardUp size={16} />
         </ActionIcon>
       </Tooltip>
@@ -53,8 +54,8 @@ function ServerButtons({ disabled }: { disabled: boolean }) {
     <Group gap="xs" ml="auto" wrap="nowrap">
       <Select
         w={170}
-        aria-label="表示先のプレイヤー"
-        placeholder="オンラインの人がいません"
+        aria-label={t.targetPlayer}
+        placeholder={t.nobodyOnline}
         value={player}
         data={meta.players}
         onChange={setPlayer}
@@ -63,12 +64,12 @@ function ServerButtons({ disabled }: { disabled: boolean }) {
       <Button
         variant="default"
         disabled={disabled || !player || busy}
-        onClick={() => runSaving(showInGame, `${player} の画面に表示しました`)}
+        onClick={() => runSaving(showInGame, t.shownTo(player))}
       >
-        ゲームで見る
+        {t.showInGame}
       </Button>
-      <Button disabled={disabled || !dirty} loading={busy} onClick={() => runSaving(save, '保存しました')}>
-        {dirty ? '保存' : '保存済み'}
+      <Button disabled={disabled || !dirty} loading={busy} onClick={() => runSaving(save, t.saved)}>
+        {dirty ? t.save : t.alreadySaved}
       </Button>
     </Group>
   )

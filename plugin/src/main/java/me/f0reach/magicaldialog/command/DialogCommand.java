@@ -13,10 +13,12 @@ import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSele
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.logging.Level;
 import me.f0reach.magicaldialog.core.DialogLibrary;
+import me.f0reach.magicaldialog.core.message.Text;
 import me.f0reach.magicaldialog.dialog.DialogService;
 import me.f0reach.magicaldialog.web.PublicAddress;
 import me.f0reach.magicaldialog.web.TokenStore;
@@ -80,10 +82,14 @@ public final class DialogCommand {
             .build();
     }
 
+    private static Locale locale(final CommandSender sender) {
+        return sender instanceof Player player ? player.locale() : Locale.getDefault();
+    }
+
     private int openSelf(final CommandContext<CommandSourceStack> context) {
         final CommandSender sender = context.getSource().getSender();
         if (!(context.getSource().getExecutor() instanceof Player player)) {
-            sender.sendMessage(Component.text("コンソールからは対象プレイヤーを指定してください", NamedTextColor.RED));
+            sender.sendMessage(Component.text(Text.PLAYER_REQUIRED.of().in(locale(sender)), NamedTextColor.RED));
             return 0;
         }
         return open(sender, StringArgumentType.getString(context, "id"), List.of(player), Map.of());
@@ -100,7 +106,7 @@ public final class DialogCommand {
         final CommandSender sender, final String id, final List<Player> players, final Map<String, String> args
     ) {
         if (!library.snapshot().dialogs().containsKey(id)) {
-            sender.sendMessage(Component.text("ダイアログがありません: " + id, NamedTextColor.RED));
+            sender.sendMessage(Component.text(Text.NO_SUCH_DIALOG.of(id).in(locale(sender)), NamedTextColor.RED));
             return 0;
         }
         for (final Player player : players) {
@@ -123,8 +129,9 @@ public final class DialogCommand {
 
     private int list(final CommandContext<CommandSourceStack> context) {
         final var ids = new TreeSet<>(library.snapshot().dialogs().keySet());
-        context.getSource().getSender().sendMessage(Component.text(
-            ids.isEmpty() ? "ダイアログはまだありません" : "ダイアログ: " + String.join(", ", ids)));
+        final CommandSender sender = context.getSource().getSender();
+        sender.sendMessage(Component.text(
+            (ids.isEmpty() ? Text.NO_DIALOGS.of() : Text.DIALOGS.of(String.join(", ", ids))).in(locale(sender))));
         return ids.size();
     }
 
@@ -133,7 +140,7 @@ public final class DialogCommand {
         // トークンはフラグメントに入れる。サーバーやプロキシのアクセスログに残らない。
         final String url = address.urlFor(sender instanceof Player p ? p : null) + "/#token=" + tokens.issue();
         if (sender instanceof Player) {
-            sender.sendMessage(Component.text("デザイナーを開く", NamedTextColor.AQUA, TextDecoration.UNDERLINED)
+            sender.sendMessage(Component.text(Text.OPEN_DESIGNER.of().in(locale(sender)), NamedTextColor.AQUA, TextDecoration.UNDERLINED)
                 .clickEvent(ClickEvent.openUrl(url)));
         } else {
             sender.sendMessage(Component.text(url));
@@ -147,10 +154,10 @@ public final class DialogCommand {
             try {
                 library.reload();
                 sender.sendMessage(Component.text(
-                    library.snapshot().dialogs().size() + " 個のダイアログを読み込みました", NamedTextColor.GREEN));
+                    Text.RELOADED.of(library.snapshot().dialogs().size()).in(locale(sender)), NamedTextColor.GREEN));
             } catch (final IOException e) {
-                plugin.getLogger().log(Level.WARNING, "再読み込みに失敗", e);
-                sender.sendMessage(Component.text("再読み込みに失敗しました。ログを確認してください", NamedTextColor.RED));
+                plugin.getLogger().log(Level.WARNING, Text.RELOAD_FAILED_LOG.of().toString(), e);
+                sender.sendMessage(Component.text(Text.RELOAD_FAILED.of().in(locale(sender)), NamedTextColor.RED));
             }
         });
         return Command.SINGLE_SUCCESS;

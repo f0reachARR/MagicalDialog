@@ -9,6 +9,7 @@ import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import me.f0reach.magicaldialog.core.design.Design;
 import me.f0reach.magicaldialog.core.design.InvalidDesignException;
+import me.f0reach.magicaldialog.core.message.Text;
 
 final class Images {
     /** シェーダーは不透明度 0.1 未満の画素を描かない。 */
@@ -24,7 +25,7 @@ final class Images {
         try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(png))) {
             reader.setInput(in);
             if (reader.getWidth(0) != layer.w() * scale || reader.getHeight(0) != layer.h() * scale) {
-                throw new InvalidDesignException("レイヤー " + layer.key() + " の画像サイズが合いません");
+                throw new InvalidDesignException(Text.BAD_IMAGE_SIZE.of(layer.key()));
             }
             return reader.read(0);
         } finally {

@@ -6,6 +6,9 @@ import com.google.gson.JsonObject;
 import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import me.f0reach.magicaldialog.core.message.Message;
+import me.f0reach.magicaldialog.core.message.Text;
 
 /** 要求と応答の読み書き。 */
 final class Http {
@@ -15,20 +18,26 @@ final class Http {
     private Http() {
     }
 
+    /** デザイナーの表示言語。 */
+    private static Locale locale(final HttpExchange exchange) {
+        final String header = exchange.getRequestHeaders().getFirst("Accept-Language");
+        return header == null ? Locale.ENGLISH : Locale.forLanguageTag(header.split("[,;]", 2)[0].strip());
+    }
+
     static void requireMethod(final HttpExchange exchange, final String expected) throws HttpError {
         if (!exchange.getRequestMethod().equals(expected)) {
-            throw new HttpError(405, "許可されていないメソッドです");
+            throw new HttpError(405, Text.METHOD_NOT_ALLOWED.of());
         }
     }
 
     static JsonObject body(final HttpExchange exchange) throws IOException, HttpError {
         final byte[] bytes = exchange.getRequestBody().readNBytes(MAX_BODY + 1);
         if (bytes.length > MAX_BODY) {
-            throw new HttpError(413, "データが大きすぎます（上限 48MB）");
+            throw new HttpError(413, Text.BODY_TOO_LARGE.of());
         }
         final JsonObject body = GSON.fromJson(new String(bytes, StandardCharsets.UTF_8), JsonObject.class);
         if (body == null) {
-            throw new HttpError(400, "本文がありません");
+            throw new HttpError(400, Text.NO_BODY.of());
         }
         return body;
     }
@@ -43,12 +52,12 @@ final class Http {
     }
 
     /** すでに応答を始めていれば何もしない。 */
-    static void error(final HttpExchange exchange, final int status, final String message) throws IOException {
+    static void error(final HttpExchange exchange, final int status, final Message message) throws IOException {
         if (exchange.getResponseCode() != -1) {
             return;
         }
         final JsonObject out = new JsonObject();
-        out.addProperty("error", message);
+        out.addProperty("error", message.in(locale(exchange)));
         json(exchange, status, out);
     }
 

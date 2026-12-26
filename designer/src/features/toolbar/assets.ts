@@ -2,6 +2,7 @@ import { readDataUrl } from '../../components/files'
 import { newId } from '../../model/presets'
 import { fontName } from '../../render/assets'
 import { addElement, update } from '../../store/editor'
+import { t } from '../../i18n'
 
 const MAX_INITIAL = 128
 const PIXEL_ART = 64
@@ -9,7 +10,7 @@ const PIXEL_ART = 64
 /** 画像を取り込む。replace を指定すると、その要素の絵柄だけを差し替える。 */
 export async function importImage(file: File, replace?: string) {
   const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error(`${file.name} は画像として読み込めません`)
+    throw new Error(t.notAnImage(file.name))
   })
   const url = await readDataUrl(file)
   const key = newId()
@@ -36,7 +37,7 @@ export async function importFont(file: File, element: string) {
   const base = file.name.replace(/\.[^.]+$/, '').replace(/["\\]/g, '')
   const url = await readDataUrl(file)
   await new FontFace(base, `url(${url})`).load().catch(() => {
-    throw new Error(`${file.name} はフォントとして読み込めません`)
+    throw new Error(t.notAFont(file.name))
   })
   update((d) => {
     const name = fontName(base, url, d.fonts)

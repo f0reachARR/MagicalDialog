@@ -11,6 +11,7 @@ import { Toolbar } from '../features/toolbar/Toolbar'
 import { isDirty, useEditor } from '../store/editor'
 import { start } from '../store/workspace'
 import { useShortcuts } from './useShortcuts'
+import { t } from '../i18n'
 
 export function App() {
   const design = useEditor((s) => s.design)
@@ -54,8 +55,8 @@ export function App() {
         ) : (
           <Center flex={1}>
             <Stack align="center">
-              <Text>編集するダイアログがありません。</Text>
-              <Button onClick={() => openCreateModal('sample')}>見本から作成</Button>
+              <Text>{t.nothingToEdit}</Text>
+              <Button onClick={() => openCreateModal('sample')}>{t.createFromSample}</Button>
             </Stack>
           </Center>
         )}

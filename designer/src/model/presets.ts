@@ -1,4 +1,5 @@
 import type { Action, Design, DesignElement, DialogButton, DialogInput } from './types'
+import { t } from '../i18n'
 
 export const newId = () => 'e' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36)
 export const noAction = (): Action => ({ type: 'none', value: '', close: false })
@@ -12,15 +13,15 @@ export const label = (text: string, x: number, y: number, w: number, h: number, 
 export const PRESETS: { key: string; label: string; make: () => DesignElement }[] = [
   {
     key: 'panel',
-    label: 'パネル',
-    make: () => box('パネル', 20, 20, 160, 80, { fill: '#231f33f2', stroke: '#0f0c18', strokeWidth: 1, bevel: true }),
+    label: t.panel,
+    make: () => box(t.panel, 20, 20, 160, 80, { fill: '#231f33f2', stroke: '#0f0c18', strokeWidth: 1, bevel: true }),
   },
-  { key: 'text', label: 'テキスト', make: () => label('テキスト', 20, 20, 100, 16) },
+  { key: 'text', label: t.textElement, make: () => label(t.textElement, 20, 20, 100, 16) },
   {
     key: 'button',
-    label: 'ボタン',
+    label: t.button,
     make: () =>
-      label('ボタン', 20, 20, 90, 22, {
+      label(t.button, 20, 20, 90, 22, {
         fill: '#6f6f6f',
         stroke: '#000000',
         strokeWidth: 1,
@@ -32,29 +33,29 @@ export const PRESETS: { key: string; label: string; make: () => DesignElement }[
   },
   {
     key: 'live',
-    label: '動的テキスト',
+    label: t.liveText,
     make: () => ({
-      id: newId(), type: 'live', name: '動的テキスト', x: 20, y: 22, w: 120, h: 9,
-      text: '{player} さん', color: '#ffffff', align: 'left', shadow: true,
+      id: newId(), type: 'live', name: t.liveText, x: 20, y: 22, w: 120, h: 9,
+      text: t.livePreset, color: '#ffffff', align: 'left', shadow: true,
     }),
   },
   {
     key: 'hotspot',
-    label: 'クリック領域',
+    label: t.clickArea,
     make: () => ({
-      id: newId(), type: 'hotspot', name: 'クリック領域', x: 20, y: 20, w: 60, h: 30,
+      id: newId(), type: 'hotspot', name: t.clickArea, x: 20, y: 20, w: 60, h: 30,
       action: { type: 'close', value: '', close: true },
     }),
   },
 ]
 
 export const newInput = (n: number): DialogInput => ({
-  key: `input${n}`, type: 'text', label: '入力', width: 200, initial: '', maxLength: 32, lines: 1,
+  key: `input${n}`, type: 'text', label: t.newInput, width: 200, initial: '', maxLength: 32, lines: 1,
   min: 0, max: 10, step: 1, options: ['A', 'B'],
 })
 
 export const newButton = (): DialogButton => ({
-  label: '送信', tooltip: '', width: 150, action: { type: 'event', value: 'submit', close: true },
+  label: t.submit, tooltip: '', width: 150, action: { type: 'event', value: 'submit', close: true },
 })
 
 export const emptyDesign = (id: string): Design => ({
@@ -64,12 +65,12 @@ export const emptyDesign = (id: string): Design => ({
 
 /** ホバー元の外側に付ける枠と、説明を出すパネル。どちらも後から自由に動かせる。 */
 export const hoverFrame = (target: DesignElement): DesignElement =>
-  box(`${target.name} の強調`, target.x, target.y, target.w, target.h, {
+  box(t.highlightOf(target.name), target.x, target.y, target.w, target.h, {
     fill: '#ffc24a2e', stroke: '#ffc24a', strokeWidth: 1, radius: target.radius ?? 0, hoverOf: target.id,
   })
 
 export const hoverText = (target: DesignElement, x: number, y: number, w: number, h: number, text: string) =>
   label(text, x, y, w, h, {
-    name: `${target.name} の説明`, size: 8, color: '#f4efe4', fill: '#231f33', stroke: '#0f0c18', strokeWidth: 1,
+    name: t.descriptionOf(target.name), size: 8, color: '#f4efe4', fill: '#231f33', stroke: '#0f0c18', strokeWidth: 1,
     align: 'center', hoverOf: target.id,
   })

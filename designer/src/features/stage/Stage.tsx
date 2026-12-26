@@ -9,6 +9,7 @@ import { HANDLES } from './drag'
 import { NativeWidgets } from './NativeWidgets'
 import classes from './Stage.module.css'
 import { useDrag } from './useDrag'
+import { t } from '../../i18n'
 
 const Baselines = ({ design, zoom }: { design: Design; zoom: number }) =>
   Array.from({ length: Math.floor((design.height - 8) / ROW) }, (_, i) => (
@@ -33,7 +34,7 @@ export function Stage({ design }: { design: Design }) {
     <div className={classes.stage} onPointerDown={() => select(null)}>
       <div className={classes.screen} style={{ width: px(size.w), height: px(size.h) }}>
         <div className={classes.unavailable} style={{ height: px(place.header) }}>
-          タイトル領域（使えません）
+          {t.titleArea}
         </div>
         <div
           className={classes.viewport}

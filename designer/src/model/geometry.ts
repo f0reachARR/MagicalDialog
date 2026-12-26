@@ -1,4 +1,5 @@
 import type { Design, DesignElement } from './types'
+import { t } from '../i18n'
 
 /** キャンバスの内側の余白と行の高さ。クライアントの FocusableTextWidget で決まっている。 */
 export const PADDING = 4
@@ -8,10 +9,10 @@ const FOOTER = 5
 const SPACING = 10
 
 export const SCREENS = [
-  { label: '320×240（最小）', w: 320, h: 240 },
-  { label: '427×240（720p・GUI 3）', w: 427, h: 240 },
-  { label: '480×270（1080p・GUI 4）', w: 480, h: 270 },
-  { label: '640×360（1080p・GUI 3）', w: 640, h: 360 },
+  { label: t.screenMin, w: 320, h: 240 },
+  { label: t.screen720, w: 427, h: 240 },
+  { label: t.screen1080, w: 480, h: 270 },
+  { label: t.screen1080small, w: 640, h: 360 },
 ]
 
 export const snapWidth = (w: number) => Math.min(1024, Math.max(40, Math.round(w / 2) * 2))

@@ -5,6 +5,7 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import me.f0reach.magicaldialog.core.message.Text;
 import org.geysermc.geyser.api.connection.GeyserConnection;
 
 /**
@@ -39,7 +40,7 @@ final class FormSender {
             clickedButton = Class.forName("org.geysermc.cumulus.response.SimpleFormResponse", true, loader)
                 .getMethod("clickedButtonId");
         } catch (final ReflectiveOperationException e) {
-            throw new IllegalStateException("この版の Geyser のフォームには対応していません", e);
+            throw new IllegalStateException(Text.GEYSER_FORMS_UNSUPPORTED.of().toString(), e);
         }
     }
 

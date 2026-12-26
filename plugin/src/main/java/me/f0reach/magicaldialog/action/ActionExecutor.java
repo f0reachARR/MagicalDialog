@@ -3,6 +3,7 @@ package me.f0reach.magicaldialog.action;
 import me.f0reach.magicaldialog.api.DialogActionEvent;
 import me.f0reach.magicaldialog.core.design.ActionType;
 import me.f0reach.magicaldialog.core.design.Design;
+import me.f0reach.magicaldialog.core.message.Text;
 import me.f0reach.magicaldialog.core.text.Template;
 import me.f0reach.magicaldialog.dialog.DialogService;
 import me.f0reach.magicaldialog.dialog.Session;
@@ -33,7 +34,7 @@ public final class ActionExecutor {
             case OPEN -> {
                 if (!service.open(player, action.value(), session.args())) {
                     plugin.getLogger().warning(
-                        "ダイアログ " + session.dialogId() + " の移動先がありません: " + action.value());
+                        Text.MISSING_TARGET.of(session.dialogId(), action.value()).toString());
                 }
             }
             case EVENT -> new DialogActionEvent(

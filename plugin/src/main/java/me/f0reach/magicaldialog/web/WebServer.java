@@ -13,6 +13,7 @@ import java.util.logging.Logger;
 import me.f0reach.magicaldialog.config.PluginConfig;
 import me.f0reach.magicaldialog.core.DialogLibrary;
 import me.f0reach.magicaldialog.core.design.InvalidDesignException;
+import me.f0reach.magicaldialog.core.message.Text;
 
 /** 内蔵 HTTP サーバー。経路の割り当てとエラー処理を受け持つ。 */
 public final class WebServer {
@@ -60,16 +61,18 @@ public final class WebServer {
         try {
             route.handle(exchange, path);
         } catch (final HttpError e) {
-            Http.error(exchange, e.status(), e.getMessage());
-        } catch (final InvalidDesignException | JsonParseException | IllegalArgumentException
+            Http.error(exchange, e.status(), e.text());
+        } catch (final InvalidDesignException e) {
+            Http.error(exchange, 400, e.text());
+        } catch (final JsonParseException | IllegalArgumentException
                        | IllegalStateException | ClassCastException e) {
-            Http.error(exchange, 400, e.getMessage() == null ? "リクエストが不正です" : e.getMessage());
+            Http.error(exchange, 400, Text.BAD_REQUEST.of(e.getMessage()));
         } catch (final NoSuchFileException e) {
-            Http.error(exchange, 404, "見つかりません");
+            Http.error(exchange, 404, Text.NOT_FOUND.of());
         } catch (final IOException | RuntimeException e) {
-            logger.log(Level.WARNING, exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath()
-                + " に失敗", e);
-            Http.error(exchange, 500, "サーバー内部のエラーです。ログを確認してください");
+            logger.log(Level.WARNING, Text.REQUEST_FAILED.of(
+                exchange.getRequestMethod(), exchange.getRequestURI().getPath()).toString(), e);
+            Http.error(exchange, 500, Text.INTERNAL_ERROR.of());
         }
     }
 }

@@ -1,7 +1,8 @@
 import type { Design, DesignElement } from '../model/types'
+import { t } from '../i18n'
 
 export const BUILTIN_FONTS = [
-  { family: 'DotGothic16', label: 'DotGothic16（ドット）' },
+  { family: 'DotGothic16', label: t.fontPixel },
   { family: 'Noto Sans JP Variable', label: 'Noto Sans JP' },
   { family: 'RocknRoll One', label: 'RocknRoll One' },
 ]
@@ -28,7 +29,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
         decoded.set(url, img)
         resolve(img)
       }
-      img.onerror = () => reject(new Error('画像を読み込めません'))
+      img.onerror = () => reject(new Error(t.imageUnreadable))
       img.src = url
     })
     images.set(url, promise)

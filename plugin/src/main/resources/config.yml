@@ -1,28 +1,32 @@
-# デザイナーとリソースパック配布を担う内蔵 HTTP サーバー
+# Built-in HTTP server for the designer and the resource pack
 web:
   bind: 0.0.0.0
   port: 8123
-  # プレイヤーとブラウザから見える URL。例: https://dialog.example.com
-  # 空の場合、プレイヤーがサーバー接続に使ったホスト名とポート番号から組み立てる。
+  # URL that players and browsers use, for example https://dialog.example.com
+  # If empty, it is built from the host name the player used to join and the port above.
   public-url: ""
-  # /magicaldialog editor が発行するリンクの有効時間
+  # How long links from /magicaldialog editor stay valid
   token-hours: 12
 
 pack:
-  # 参加時に送る。false の場合は、最初にダイアログを開くときに送る。
+  # Send the pack when a player joins. If false, it is sent when a dialog is first opened.
   send-on-join: true
-  # true の場合、拒否したプレイヤーは切断される。
+  # If true, players who decline the pack are disconnected.
   required: false
-  prompt: "<yellow>ダイアログの表示にリソースパックを使用します"
+  # Message on the resource pack prompt, in MiniMessage format.
+  # If empty, a default message in the player's language is used.
+  prompt: ""
 
-# 「コンソールで実行」アクションを許可するか。
-# true にすると、デザイナーのリンクを持つ人は任意のコンソールコマンドを仕込める。
+# Allow the "Run from the console" action.
+# If true, anyone with a designer link can set up arbitrary console commands.
 console-actions: false
 
-# ホバー時に別の場所へ絵柄や説明を出す機能を使うか。使うダイアログがあるとき、文字用シェーダーをパックに含める。
-# 文字用シェーダーを書き換える他のリソースパックと表示が競合する場合は false にする。false では通常のツールチップになる。
+# Allow images and descriptions that appear elsewhere on the canvas while hovering.
+# The pack then includes a text shader, but only if a dialog uses this feature.
+# Set to false if it conflicts with another resource pack that changes the text shader.
+# Elements then show a normal tooltip instead.
 hover-effects: true
 
-# 【試作】同じサーバーに Geyser があるとき、統合版の人にも同じ見た目の画面を出すか。
-# 統合版用のリソースパックは接続時に送るため、デザインの変更は入り直した後に反映される。
+# [Experimental] Show the same graphics to Bedrock Edition players when Geyser runs on this server.
+# The Bedrock pack is sent on join, so design changes appear after the player rejoins.
 bedrock: true

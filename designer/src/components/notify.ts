@@ -1,10 +1,11 @@
 import { notifications } from '@mantine/notifications'
+import { t } from '../i18n'
 
 export const notifyDone = (message: string) => notifications.show({ message, color: 'teal', autoClose: 2500 })
 
 export const notifyError = (error: unknown) =>
   notifications.show({
-    title: 'うまくいきませんでした',
+    title: t.failed,
     message: error instanceof Error ? error.message : String(error),
     color: 'red',
     autoClose: 8000,

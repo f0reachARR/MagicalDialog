@@ -16,6 +16,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import me.f0reach.magicaldialog.core.message.Text;
 
 /** {@code dialogs/<id>/design.json} と {@code dialogs/<id>/baked/<layer>.png} の読み書き。 */
 public final class DesignStore {
@@ -31,11 +32,11 @@ public final class DesignStore {
         try {
             final Design design = GSON.fromJson(json, Design.class);
             if (design == null) {
-                throw new InvalidDesignException("デザインが空です");
+                throw new InvalidDesignException(Text.EMPTY_DESIGN.of());
             }
             return design;
         } catch (final JsonParseException | NullPointerException | NumberFormatException e) {
-            throw new InvalidDesignException("デザインの JSON を読めません: " + e.getMessage());
+            throw new InvalidDesignException(Text.BAD_JSON.of(e.getMessage()));
         }
     }
 

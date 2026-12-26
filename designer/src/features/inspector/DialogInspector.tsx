@@ -9,37 +9,38 @@ import { useWorkspace } from '../../store/workspace'
 import { ActionEditor } from './ActionEditor'
 import { InputFields } from './InputFields'
 import { ItemList } from './ItemList'
+import { t } from '../../i18n'
 
-const BEDROCK_NOTE = '1 つでも利用すると、統合版ではグラフィックを出せません。'
+const BEDROCK_NOTE = t.bedrockNote
 
 export function DialogInspector({ design: d }: { design: Design }) {
   const bedrock = useWorkspace((s) => s.meta.bedrock)
   return (
     <>
-      <Section title="ダイアログ">
-        <TextInput label="表示名" value={d.title} onChange={(e) => patchDesign({ title: e.currentTarget.value }, 'title')} />
+      <Section title={t.dialog}>
+        <TextInput label={t.title} value={d.title} onChange={(e) => patchDesign({ title: e.currentTarget.value }, 'title')} />
         <SimpleGrid cols={2} spacing="xs">
-          <NumberField label="幅" value={d.width} min={40} max={1024} step={2} snap={snapWidth} onChange={(width) => patchDesign({ width }, 'width')} />
-          <NumberField label="高さ" value={d.height} min={26} max={512} step={9} snap={snapHeight} onChange={(height) => patchDesign({ height }, 'height')} />
+          <NumberField label={t.width} value={d.width} min={40} max={1024} step={2} snap={snapWidth} onChange={(width) => patchDesign({ width }, 'width')} />
+          <NumberField label={t.height} value={d.height} min={26} max={512} step={9} snap={snapHeight} onChange={(height) => patchDesign({ height }, 'height')} />
         </SimpleGrid>
-        <Hint>幅は偶数、高さは 9 の倍数 + 8 に揃います。</Hint>
+        <Hint>{t.sizeHint}</Hint>
         <SegmentField
-          label="画像の解像度"
+          label={t.resolution}
           value={String(d.scale)}
-          options={[['1', '1 倍'], ['2', '2 倍'], ['3', '3 倍'], ['4', '4 倍']]}
+          options={[['1', t.scale1], ['2', t.scale2], ['3', t.scale3], ['4', t.scale4]]}
           onChange={(v) => patchDesign({ scale: Number(v) }, 'scale')}
         />
-        <Hint>プレイヤーの GUI の大きさと同じ倍率で最も鮮明になります。1080p の自動設定は 4 です。</Hint>
-        <CheckField label="Esc キーで閉じられる" value={d.closeOnEscape} onChange={(closeOnEscape) => patchDesign({ closeOnEscape }, 'esc')} />
+        <Hint>{t.resolutionHint}</Hint>
+        <CheckField label={t.closeOnEscape} value={d.closeOnEscape} onChange={(closeOnEscape) => patchDesign({ closeOnEscape }, 'esc')} />
       </Section>
 
-      <Section title="標準の入力欄">
+      <Section title={t.standardInputs}>
         {bedrock && d.inputs.length > 0 && <Hint warn>{BEDROCK_NOTE}</Hint>}
-        <Hint>キャンバスの下に並びます。値は標準ボタンからだけ送信でき、コマンド内で {'{input:キー}'} として使えます。</Hint>
+        <Hint>{t.inputsHint}</Hint>
         <ItemList
           items={d.inputs}
           title={(v) => v.label || v.key}
-          addLabel="入力欄を追加"
+          addLabel={t.addInput}
           create={() => newInput(d.inputs.length + 1)}
           onChange={(inputs, key) => patchDesign({ inputs }, key && `input${key}`)}
         >
@@ -47,23 +48,23 @@ export function DialogInspector({ design: d }: { design: Design }) {
         </ItemList>
       </Section>
 
-      <Section title="標準ボタン">
-        <Hint>入力欄の値を送る場合のみ必要で、入力欄の下に並びます。</Hint>
+      <Section title={t.standardButtons}>
+        <Hint>{t.standardButtonsHint}</Hint>
         {bedrock && <Hint warn={d.buttons.length > 0}>{BEDROCK_NOTE}</Hint>}
         {d.buttons.length > 0 && (
-          <NumberField label="列数" value={d.buttonColumns} min={1} max={8} onChange={(buttonColumns) => patchDesign({ buttonColumns }, 'columns')} />
+          <NumberField label={t.columns} value={d.buttonColumns} min={1} max={8} onChange={(buttonColumns) => patchDesign({ buttonColumns }, 'columns')} />
         )}
         <ItemList
           items={d.buttons}
-          title={(v) => v.label || 'ボタン'}
-          addLabel="ボタンを追加"
+          title={(v) => v.label || t.button}
+          addLabel={t.addButton}
           create={newButton}
           onChange={(buttons, key) => patchDesign({ buttons }, key && `button${key}`)}
         >
           {(button, patch) => (
             <>
-              <TextInput label="ラベル" value={button.label} onChange={(e) => patch({ label: e.currentTarget.value })} />
-              <NumberField label="幅" value={button.width} min={1} max={1024} onChange={(width) => patch({ width })} />
+              <TextInput label={t.label} value={button.label} onChange={(e) => patch({ label: e.currentTarget.value })} />
+              <NumberField label={t.width} value={button.width} min={1} max={1024} onChange={(width) => patch({ width })} />
               <ActionEditor value={button.action} onChange={(action) => patch({ action })} />
             </>
           )}

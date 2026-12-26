@@ -13,6 +13,7 @@ import me.f0reach.magicaldialog.core.DialogLibrary;
 import me.f0reach.magicaldialog.core.design.DesignValidator;
 import me.f0reach.magicaldialog.core.design.InvalidDesignException;
 import me.f0reach.magicaldialog.core.design.StaleDesignException;
+import me.f0reach.magicaldialog.core.message.Text;
 import me.f0reach.magicaldialog.core.pack.CompiledDialog;
 
 /**
@@ -70,13 +71,13 @@ final class ApiRoute implements Route {
     private void authenticate(final HttpExchange exchange) throws HttpError {
         final String header = exchange.getRequestHeaders().getFirst("Authorization");
         if (header == null || !header.startsWith(BEARER) || !tokens.isValid(header.substring(BEARER.length()))) {
-            throw new HttpError(401, "リンクの有効期限が切れています。/magicaldialog editor で発行し直したリンクを開いてから、もう一度試してください（編集中の内容は残ります）");
+            throw new HttpError(401, Text.LINK_EXPIRED.of());
         }
     }
 
     private static String id(final String raw) throws HttpError {
         if (!DesignValidator.ID.matcher(raw).matches()) {
-            throw new HttpError(400, "ID が不正です");
+            throw new HttpError(400, Text.BAD_REQUEST_ID.of());
         }
         return raw;
     }
@@ -126,7 +127,7 @@ final class ApiRoute implements Route {
                 library.delete(id);
                 Http.ok(exchange);
             }
-            default -> throw new HttpError(405, "許可されていないメソッドです");
+            default -> throw new HttpError(405, Text.METHOD_NOT_ALLOWED.of());
         }
     }
 
@@ -135,26 +136,26 @@ final class ApiRoute implements Route {
         final JsonObject design = body.getAsJsonObject("design");
         final JsonObject baked = body.getAsJsonObject("baked");
         if (design == null || baked == null) {
-            throw new InvalidDesignException("design と baked が必要です");
+            throw new InvalidDesignException(Text.MISSING_FIELDS.of());
         }
         final Map<String, byte[]> layers = new LinkedHashMap<>();
         for (final Map.Entry<String, JsonElement> entry : baked.entrySet()) {
             final String url = entry.getValue().getAsString();
             if (!url.startsWith(PNG_PREFIX)) {
-                throw new InvalidDesignException("レイヤーは PNG の data URL です");
+                throw new InvalidDesignException(Text.NOT_PNG.of());
             }
             layers.put(entry.getKey(), Base64.getDecoder().decode(url.substring(PNG_PREFIX.length())));
         }
         try {
             return library.save(id, design, layers, expected);
         } catch (final StaleDesignException e) {
-            throw new HttpError(409, e.getMessage());
+            throw new HttpError(409, e.text());
         }
     }
 
     private void show(final HttpExchange exchange, final String id) throws IOException, HttpError {
         if (!players.show(Http.body(exchange).get("player").getAsString(), id)) {
-            throw new HttpError(404, "プレイヤーがオンラインではないか、ダイアログが保存されていません");
+            throw new HttpError(404, Text.CANNOT_SHOW.of());
         }
         Http.ok(exchange);
     }

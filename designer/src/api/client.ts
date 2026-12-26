@@ -1,4 +1,5 @@
 import type { Design, DialogSummary, Meta } from '../model/types'
+import { language, t } from '../i18n'
 
 /** 発行し直したリンクを開いたタブから、編集中のタブへ渡す。 */
 const tabs = new BroadcastChannel('token')
@@ -28,23 +29,24 @@ export class ConflictError extends Error {}
 async function send(method: string, path: string, body?: unknown, version?: string): Promise<Response> {
   const text = body === undefined ? undefined : new Blob([JSON.stringify(body)])
   if (text && text.size > MAX_BODY) {
-    throw new Error(`データが大きすぎます（${Math.ceil(text.size / 1024 / 1024)}MB、上限 48MB）。画像を小さくするか、減らしてください`)
+    throw new Error(t.tooLarge(Math.ceil(text.size / 1024 / 1024)))
   }
   let res: Response
   try {
     res = await fetch(`api/${path}`, {
       method,
       headers: {
+        'Accept-Language': language,
         Authorization: `Bearer ${sessionStorage.getItem('token') ?? ''}`,
         ...(version !== undefined && { 'Dialog-Version': version }),
       },
       body: text,
     })
   } catch {
-    throw new Error('サーバーに接続できません。Minecraft サーバーが起動しているか確認してください')
+    throw new Error(t.noConnection)
   }
   if (res.ok) return res
-  const message = (await res.json().catch(() => null))?.error ?? `サーバーがエラーを返しました（${res.status}）`
+  const message = (await res.json().catch(() => null))?.error ?? t.serverError(res.status)
   throw res.status === 409 ? new ConflictError(message) : new Error(message)
 }
 

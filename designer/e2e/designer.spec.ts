@@ -34,6 +34,10 @@ async function loaded(page: Page, id: string) {
 }
 
 test.beforeEach(async ({ page }) => {
+  const headers = { Authorization: `Bearer ${await token(page)}` }
+  for (const { id } of await (await page.request.get('/api/dialogs', { headers })).json()) {
+    await page.request.delete(`/api/dialogs/${id}`, { headers })
+  }
   // どの操作でも、画面が例外で落ちないこと
   page.on('pageerror', (error) => { throw error })
   await visit(page)
@@ -139,4 +143,39 @@ test('画像とフォントは、別のダイアログに貼っても残る', as
   const design = await (await page.request.get('/api/dialogs/target', { headers })).json()
   expect(Object.keys(design.images)).toHaveLength(1)
   expect(Object.keys(design.fonts)).toEqual(['DotGothic16 (2)'])
+})
+
+test.describe('英語のブラウザー', () => {
+  test.use({ locale: 'en-US' })
+  const JAPANESE = /[ぁ-んァ-ヶ一-龠]/
+
+  test('日本語が残らず、サーバーの文も英語になる', async ({ page }) => {
+    const english = async () => expect(await page.locator('body').innerText()).not.toMatch(JAPANESE)
+    await button(page, 'From sample').first().click()
+    await page.getByRole('dialog').getByRole('textbox').fill('english')
+    await english()
+    await button(page, 'Create').click()
+    await english()
+    await button(page, 'Add input').click()
+    await button(page, 'Add button').click()
+    // 上の追加ボタンと、下に残った削除ボタンなどの両方を含む状態で調べる
+    for (const name of ['Panel', 'Text', 'Button', 'Live text', 'Click area']) {
+      await page.locator('header').getByRole('button', { name, exact: true }).click()
+      await english()
+    }
+    await button(page, 'Save').click()
+    await expect(notice(page, 'Saved')).toBeVisible()
+    await page.locator('header').getByRole('button', { name: 'Live text' }).click()
+    await page.getByRole('textbox', { name: 'Content' }).fill('§a100')
+    await button(page, 'Save').click()
+    await expect(notice(page, '§ cannot be used')).toContainText('"Live text"')
+  })
+
+  test('言語を選び直せる', async ({ page }) => {
+    await page.getByRole('combobox', { name: 'Language' }).or(page.getByLabel('Language')).first().click()
+    await page.getByRole('option', { name: '日本語' }).click()
+    await expect(button(page, '見本から作成').first()).toBeVisible()
+    await page.reload()
+    await expect(button(page, '見本から作成').first()).toBeVisible()
+  })
 })

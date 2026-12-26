@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { t } from '../i18n'
 import { emptyDesign } from '../model/presets'
 import type { Design } from '../model/types'
 import { fontName } from '../render/assets'
@@ -46,7 +47,7 @@ describe('open', () => {
     const opened = open('b')
     patchDesign({ title: '編集' }, 'title')
     slow.resolve(stored('b'))
-    await expect(opened).rejects.toThrow('中止')
+    await expect(opened).rejects.toThrow(t.openInterrupted('b'))
     expect(current()).toMatchObject({ id: 'a', title: '編集' })
   })
   it('読み込み中に作ったダイアログを上書きしない', async () => {
@@ -134,7 +135,7 @@ describe('別の画面での変更', () => {
   it('エラーの要素を名前で示す', async () => {
     addElement({ id: 'e15sh3ok', type: 'box', name: 'ロビー', x: 0, y: 0, w: 10, h: 10 })
     server.save.mockRejectedValueOnce(new Error('動作の内容が空です: e15sh3ok'))
-    await expect(save()).rejects.toThrow('動作の内容が空です: 「ロビー」')
+    await expect(save()).rejects.toThrow(`動作の内容が空です: ${t.quoted('ロビー')}`)
   })
 })
 

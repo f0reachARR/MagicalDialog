@@ -5,6 +5,7 @@ import { sampleDesign } from '../model/sample'
 import type { Design, DialogSummary, Meta } from '../model/types'
 import { bake } from '../render/bake'
 import { isDirty, load, markSaved, useEditor } from './editor'
+import { t } from '../i18n'
 
 interface WorkspaceState {
   dialogs: DialogSummary[]
@@ -53,7 +54,7 @@ export async function open(id: string) {
   const { design: loaded, version } = await api.load(id)
   if (ticket !== opening) return
   if (useEditor.getState().design !== before) {
-    throw new Error(`${id} の読み込み中に編集されたため、切り替えを中止しました`)
+    throw new Error(t.openInterrupted(id))
   }
   versions.set(id, version)
   load({ ...emptyDesign(id), ...loaded, id }, true)
@@ -117,7 +118,7 @@ async function write(design: Design) {
 
 /** サーバーは要素を ID で示すので、画面に出ている名前に直す。 */
 function withNames(error: Error, design: Design): Error {
-  for (const e of design.elements) error.message = error.message.replace(`: ${e.id}`, `: 「${e.name || e.type}」`)
+  for (const e of design.elements) error.message = error.message.replace(`: ${e.id}`, `: ${t.quoted(e.name || e.type)}`)
   return error
 }
 
