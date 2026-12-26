@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
 const FONT = 'node_modules/@fontsource/dotgothic16/files/dotgothic16-latin-400-normal.woff2'
@@ -143,6 +144,59 @@ test('画像とフォントは、別のダイアログに貼っても残る', as
   const design = await (await page.request.get('/api/dialogs/target', { headers })).json()
   expect(Object.keys(design.images)).toHaveLength(1)
   expect(Object.keys(design.fonts)).toEqual(['DotGothic16 (2)'])
+})
+
+test('AI 用のスクリプトで作ったものを、デザイナーで保存しても絵が変わらない', async ({ page }, info) => {
+  const skill = '../skills/magicaldialog-ui'
+  execFileSync('python3', [`${skill}/examples/metro/draw.py`, info.outputPath('art')])
+  execFileSync('python3', [`${skill}/scripts/dialog.py`, 'build', info.outputPath('art/metro.json'), '--out', info.outputPath()])
+  const built = info.outputPath('metro')
+  const design = JSON.parse(readFileSync(`${built}/design.json`, 'utf8'))
+  const baked = Object.fromEntries(design.layers.map(({ key }: { key: string }) => [
+    key, `data:image/png;base64,${readFileSync(`${built}/baked/${key}.png`, 'base64')}`,
+  ]))
+  const headers = { Authorization: `Bearer ${await token(page)}` }
+  // 本物の API に渡すので、サーバーの検証とパックの生成も通る
+  expect((await page.request.put('/api/dialogs/metro', { headers, data: { design, baked } })).status()).toBe(200)
+  // Blob で送られる本文は Playwright から読めないので、送る前に控える
+  const sent: { design: { layers: unknown }; baked: Record<string, string> }[] = []
+  await page.exposeFunction('keep', (body: string) => { sent.push(JSON.parse(body)) })
+  await page.addInitScript(() => {
+    const send = window.fetch
+    window.fetch = async (url, init) => {
+      if (init?.method === 'PUT') await (window as never as { keep(s: string): void }).keep(await (init.body as Blob).text())
+      return send(url, init)
+    }
+  })
+  await page.reload()
+  await button(page, 'metro Server Metro').click()
+  await page.getByRole('textbox', { name: '表示名', exact: true }).fill('Changed')
+  await save(page)
+  const [saved] = sent
+  expect(saved.design.layers).toEqual(design.layers)
+  const difference = await page.evaluate(async ([before, after]) => {
+    const pixels = async (url: string) => {
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      const canvas = new OffscreenCanvas(image.width, image.height)
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(image, 0, 0)
+      return ctx.getImageData(0, 0, image.width, image.height).data
+    }
+    let max = 0
+    for (const key of Object.keys(before)) {
+      const [a, b] = [await pixels(before[key]), await pixels(after[key])]
+      if (a.length !== b.length) return Infinity
+      // 透明に近い画素の色は、不透明度を掛けて比べる
+      a.forEach((v, i) => {
+        const [p, q] = [a[i | 3], b[i | 3]]
+        max = Math.max(max, (i & 3) === 3 ? Math.abs(p - q) : Math.abs(v * p - b[i] * q) / 255)
+      })
+    }
+    return max
+  }, [baked, saved.baked])
+  expect(difference).toBeLessThanOrEqual(3)
 })
 
 test.describe('英語のブラウザー', () => {

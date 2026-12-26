@@ -33,6 +33,7 @@ jobs:
       - run: ./gradlew build
       - run: pnpm test
         working-directory: designer
+      - run: pip install pillow && python tools/test_skill.py
       - uses: actions/upload-artifact@v7
         with:
           name: MagicalDialog
@@ -54,6 +55,8 @@ jobs:
           runtime: node@24
           require-lockfile: true
           cache: true
+      # AI 用のスクリプトの出力を、サーバーとデザイナーに読ませる
+      - run: pip install pillow
       # ランナーに入っている Chrome を使う
       - run: pnpm e2e
         working-directory: designer

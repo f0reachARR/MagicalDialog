@@ -59,6 +59,30 @@ You can use these values in live text, tooltips, commands and URLs:
 Live text and tooltips also support MiniMessage formatting. Legacy `§` codes are not supported.
 Elements can be shown only to players with a permission, or only when two values are equal. Combined with `{arg:tab}`, this lets you build tabs.
 
+## Making dialogs with AI
+
+This repository includes a skill that teaches an AI agent to make dialogs for this plugin.
+The agent draws the artwork itself, so the style can follow any theme, and checks the result with preview images.
+It needs Python with [Pillow](https://pypi.org/project/pillow/), but no running server.
+
+Install it with [GitHub CLI](https://cli.github.com/manual/gh_skill_install) (Claude Code, Codex, Cursor, Gemini CLI and others), then describe the dialog you want.
+
+```sh
+gh skill install f0reachARR/MagicalDialog magicaldialog-ui
+```
+
+It also works as a Claude Code plugin:
+
+```text
+/plugin marketplace add f0reachARR/MagicalDialog
+/plugin install magicaldialog-ui@magicaldialog
+```
+
+The files are in [`skills/magicaldialog-ui`](skills/magicaldialog-ui/SKILL.md).
+
+The result is a folder for `plugins/MagicalDialog/dialogs`. Put it there and run `/magicaldialog reload`. You can edit it further in the web designer.
+Before you do, check the commands in the design, because the AI chose them.
+
 ## Before you install
 
 **Network.** The plugin runs its own HTTP server for the designer and the resource pack.

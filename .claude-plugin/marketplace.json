@@ -1,0 +1,13 @@
+{
+  "name": "magicaldialog",
+  "owner": { "name": "f0reachARR" },
+  "description": "Tools for making MagicalDialog screens with AI",
+  "plugins": [
+    {
+      "name": "magicaldialog-ui",
+      "source": "./",
+      "description": "Design Minecraft dialogs for the MagicalDialog Paper plugin, with artwork made for each theme",
+      "license": "MIT"
+    }
+  ]
+}

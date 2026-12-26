@@ -1,0 +1,117 @@
+# Design JSON
+
+Paths in `src` are relative to the JSON file. Unknown fields are errors.
+
+```json
+{
+  "id": "shop",
+  "title": "Shop",
+  "width": 300,
+  "height": 197,
+  "scale": 4,
+  "elements": [
+    { "id": "bg", "type": "image", "src": "bg.png", "x": 0, "y": 0 },
+    { "id": "name", "type": "live", "text": "<gold>{player}</gold>", "x": 12, "y": 13, "w": 120, "h": 9 },
+    { "id": "sword", "type": "hotspot", "x": 20, "y": 40, "w": 60, "h": 60,
+      "action": { "type": "command", "value": "buy sword", "close": true } },
+    { "id": "sword-glow", "type": "image", "src": "glow.png", "x": 20, "y": 40, "hoverOf": "sword" }
+  ]
+}
+```
+
+## Dialog
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Name used in commands: 1-64 of `a-z 0-9 _ -` |
+| `title` | Shown in the narrator and in plain Bedrock forms |
+| `width`, `height` | Canvas size. Even; a multiple of 9 plus 8. At most 1024x512 |
+| `scale` | Real pixels per GUI pixel, 1 to 4. Default 4 |
+| `closeOnEscape` | Default `true` |
+| `elements` | Back to front. At most 512 |
+| `inputs`, `buttons`, `buttonColumns` | Vanilla widgets below the canvas. See below |
+
+## Elements
+
+Every element has `id`, `type`, `x`, `y`, `w`, `h`. Optional for all: `name` (shown in the web designer), `when`.
+
+**`image`**: `src` is a PNG. `w` and `h` may be left out; they then come from the PNG size and `scale`. Also `opacity` (0 to 1).
+An image can have `action`, `tooltip`, or `hoverOf`.
+
+**`hotspot`**: an invisible area with an `action`, a `tooltip`, or images that point to it with `hoverOf`.
+If areas overlap, the later one wins.
+
+**`live`**: text drawn by the game.
+
+- `y` must be 4 plus a multiple of 9: 4, 13, 22, 31, ...
+- `h` is 9 per line. Text wraps at `w` and ends with `...` when it runs out of lines.
+- `color` (`#rrggbb`), `align` (`left`, `center`, `right`), `shadow` (default `true`).
+- Keep it 4px or more away from the left and right edges.
+- MiniMessage tags such as `<gold>`, `<#ffc24a>`, `<bold>` and `<br>` work. `§` codes do not.
+- It cannot be clicked itself. Put a hotspot over it.
+
+**`hoverOf`** (images only): show this image only while the player points at the element with that id.
+The target must be an image or hotspot without its own `hoverOf`. Hover images cannot be clicked.
+
+**`tooltip`**: a vanilla tooltip in MiniMessage format. It is replaced by hover images if the element has any, and Bedrock does not show it. Clients that do not support hover images show the tooltip, so give both.
+
+## Actions
+
+`{ "type": ..., "value": ..., "close": true }`. `close` closes the dialog after the click. Its default is `false`, so the dialog stays open. It is not needed for `open` and `close`.
+
+| `type` | `value` |
+| --- | --- |
+| `command` | Command run as the player. The leading `/` is optional |
+| `open` | Id of another dialog. It gets the arguments that this dialog was opened with; you cannot add any |
+| `close` | Not used |
+| `url` | Link starting with `https://` or `http://` |
+| `copy` | Text to copy |
+| `event` | Name passed to other plugins through `DialogActionEvent` |
+| `console` | Command run by the console. Off by default on servers |
+
+## Values
+
+These work in live text, tooltips, action values and conditions:
+
+- `{player}` `{uuid}` `{world}` `{online}` `{max}` `{level}` `{health}` `{ping}` `{x}` `{y}` `{z}`
+- `{arg:name}`: given when the dialog is opened: `/magicaldialog open shop Steve tab=weapons` (needs admin permission), or from another plugin
+- `{input:key}`: value of a vanilla input, only in actions of vanilla buttons
+- `%name%`: PlaceholderAPI, if installed
+
+## Conditions
+
+```json
+"when": { "type": "permission", "left": "group.vip" }
+"when": { "type": "equals", "left": "{arg:tab}", "right": "weapons" }
+```
+
+`type` is `permission`, `equals` or `notEquals`. A hidden element cannot be clicked. An argument that was not given is an empty string.
+
+Preview other cases with `--permission group.vip` or `--set arg:tab=weapons`.
+
+## Vanilla inputs and buttons
+
+Use these only when the player has to type or choose a value. They appear below the canvas, in the vanilla style.
+**A dialog with any of them shows no artwork on Bedrock Edition.** Only vanilla buttons can send input values; clicks on the canvas cannot.
+
+```json
+"inputs": [
+  { "key": "amount", "type": "number", "label": "Amount", "min": 1, "max": 64, "step": 1, "initial": "1" }
+],
+"buttons": [
+  { "label": "Buy", "action": { "type": "command", "value": "buy sword {input:amount}", "close": true } }
+]
+```
+
+Input `type`: `text` (`maxLength`, `lines`), `boolean`, `number` (`min`, `max`, `step`), `option` (`options`: a list of strings).
+Optional: `width`, `initial`. Buttons also take `width` and `tooltip`.
+
+## Preview options
+
+| Option | Use |
+| --- | --- |
+| `--set NAME=VALUE` | Sample value, such as `--set player=Alex` |
+| `--permission NAME` | Show what players with this permission see |
+| `--font FILE` | Font for live text. The default has no Japanese and similar scripts; those show as boxes in the preview only |
+
+The green color behind transparent parts stands for the game world.

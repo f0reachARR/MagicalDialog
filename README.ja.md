@@ -85,6 +85,30 @@ Minecraft のダイアログに、画像・自由配置の文字・クリック�
 - 画面上部の警告アイコンはバニラの仕様で、消せません。
 - 画面が小さいと縦スクロールになります。デザイナーの「画面」で確認できます。
 
+## AI で作る
+
+AI にダイアログを作らせるための SKILL を同梱しています。
+絵は AI がテーマに合わせて描き、確認用の画像を見ながら仕上げます。
+Python と [Pillow](https://pypi.org/project/pillow/) が必要ですが、サーバーを起動しておく必要はありません。
+
+[GitHub CLI](https://cli.github.com/manual/gh_skill_install) で導入してから（Claude Code、Codex、Cursor、Gemini CLI などに対応）、作りたい画面を伝えます。
+
+```sh
+gh skill install f0reachARR/MagicalDialog magicaldialog-ui
+```
+
+Claude Code のプラグインとしても導入できます。
+
+```text
+/plugin marketplace add f0reachARR/MagicalDialog
+/plugin install magicaldialog-ui@magicaldialog
+```
+
+ファイルは [`skills/magicaldialog-ui`](skills/magicaldialog-ui/SKILL.md) にあります。
+
+できあがったフォルダーを `plugins/MagicalDialog/dialogs` に置き、`/magicaldialog reload` を実行すると使えます。デザイナーで続きを編集することもできます。
+実行するコマンドも AI が決めているので、置く前に確かめてください。
+
 ## 安全性
 
 - プラグインは、デザイナーとリソースパックの配布のために HTTP サーバーを動かします。統計の収集や、外部のサーバーへの通信はしません。
@@ -113,7 +137,8 @@ void onAction(DialogActionEvent event) { // 動作「プラグインにイベン
 cd designer
 pnpm dev                         # デザイナー。API は 127.0.0.1:8123 へ中継される
 pnpm test                        # デザイナー側のテスト
-pnpm e2e                         # ブラウザーでの操作から保存までのテスト。Chrome が必要
+pnpm e2e                         # ブラウザーでの操作から保存までのテスト。Chrome と Pillow が必要
+python3 ../tools/test_skill.py   # AI 用のスクリプトのテスト。Pillow が必要
 ```
 
 `pnpm e2e` は、Minecraft を起動せずに本物の API とデザイナーだけを動かします。
@@ -138,6 +163,7 @@ plugin/    Paper との接続
   bedrock/   Geyser との接続
   web/       HTTP サーバー、API
   command/ config/ placeholder/ api/
+skills/    AI にダイアログを作らせる SKILL。配布の定義は .claude-plugin
 designer/  Web デザイナー（React、Mantine、zustand）
   src/i18n/       画面の文言（英語と日本語）
   src/model/      型と座標計算。画面に依存しない
@@ -147,7 +173,7 @@ designer/  Web デザイナー（React、Mantine、zustand）
   src/components/ 共通の入力部品
 ```
 
-デザインの項目を増やすときは、`core` の `Design` と `DesignValidator`、`designer` の `model/types.ts` を揃えて変更します。
+デザインの項目を増やすときは、`core` の `Design` と `DesignValidator`、`designer` の `model/types.ts`、`skills` の `dialog.py` と `reference.md` を揃えて変更します。
 
 文言を足すときは、サーバー側は `Text` と `resources/messages` の全ファイル、デザイナーは `src/i18n` の全ファイルに書きます。足りないとテストか型検査で失敗します。
 
@@ -155,6 +181,9 @@ designer/  Web デザイナー（React、Mantine、zustand）
 
 1. `gradle.properties` の `version` を上げてコミットします。
 2. `v` と版をつなげたタグ（例：`v0.1.0`）を push します。GitHub Actions がテストの後、jar を付けたリリースを公開します。
+
+`gh skill install` は、最新のリリースにある SKILL を入れます。
+`gh skill publish` は、jar のないリリースを先に作ってしまうので使いません。検査だけなら `gh skill publish --dry-run` でできます。
 
 ### 新しいクライアントに対応する
 

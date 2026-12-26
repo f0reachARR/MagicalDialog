@@ -10,3 +10,4 @@ run/
 bin/
 test-results/
 playwright-report/
+__pycache__/

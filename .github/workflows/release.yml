@@ -30,6 +30,7 @@ jobs:
           runtime: node@24
           require-lockfile: true
       - run: ./gradlew build
+      - run: pip install pillow && python tools/test_skill.py
       - run: pnpm test && pnpm e2e
         working-directory: designer
       - run: gh release create "$GITHUB_REF_NAME" plugin/build/libs/*.jar --verify-tag --generate-notes
