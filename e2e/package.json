@@ -1,0 +1,12 @@
+{
+  "name": "magicaldialog-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-timeout=60000 server.test.js"
+  },
+  "devDependencies": {
+    "bedrock-protocol": "3.59.0"
+  },
+  "packageManager": "pnpm@12.22.0"
+}

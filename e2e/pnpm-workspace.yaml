@@ -1,0 +1,3 @@
+# 統合版の通信部品（RakNet）。合うビルド済みの部品がなければ、インストール時に CMake でコンパイルする
+allowBuilds:
+  raknet-native: true

@@ -67,10 +67,11 @@ Its width in the preview is close to the game, but the letter shapes are not.
 
 ## Patterns
 
-**Hover description.** Give the item an `id`, then add images with `"hoverOf": "<id>"`: a highlight over the item, and a panel wherever you like. Draw the panel's normal state into the background and cover it with an opaque hover image of the same size. If the panel has ragged edges or a shadow, include the background around it, or the normal state shows through.
+**Hover description.** Give the item an `id`, then add images with `"hoverOf": "<id>"`: a highlight over the item, and a panel wherever you like. Place the panel's normal state as its own image and cover it with an opaque hover image of the same size. If the panel has ragged edges or a shadow, make the hover image cover all of the normal one, or the normal state shows through.
 Hover images cover live text and cannot contain any. If an item has a live price, keep its highlight transparent there.
 
-**One background, many hotspots.** Draw the whole screen as one image and put `hotspot` elements over the items. Separate images are only needed for things that change or that someone will want to move.
+**One image per part.** Export the background, each item, each label or tag, and each button as its own PNG with transparent surroundings. The server owner can then move, replace or remove one part in the web designer. It costs players nothing: images without conditions are merged into one layer when built.
+Do not bake items into the background. Put `action` on the item's own image; use a `hotspot` only when the click area should be larger than the picture or cover several images.
 
 **Tabs and pages.** Let the dialog open itself with `"args": { "tab": "weapons" }`, and show each part with `when` comparing `{arg:tab}`. The argument is empty when the dialog is first opened, so let an empty `tab` stand for the first tab: compare with `""`, and pass `"tab": ""` to go back to it. If the tabs share little, make one dialog per tab instead.
 

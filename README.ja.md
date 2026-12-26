@@ -140,10 +140,13 @@ pnpm dev                         # デザイナー。API は 127.0.0.1:8123 へ�
 pnpm test                        # デザイナー側のテスト
 pnpm e2e                         # ブラウザーでの操作から保存までのテスト。Chrome と Pillow が必要
 python3 ../tools/test_skill.py   # AI 用のスクリプトのテスト。Pillow が必要
+cd ../e2e
+pnpm install && pnpm test        # 本物の Paper と Geyser を使うテスト。Pillow と、C++ のコンパイラーと CMake が必要
 ```
 
 `pnpm e2e` は、Minecraft を起動せずに本物の API とデザイナーだけを動かします。
-ゲーム内の表示と統合版の動作は自動テストの対象外なので、描画やパックを変えたときは実機で確かめます。
+`e2e/` のテストは、Paper と Geyser を取得して `plugin/build/e2e-server` で起動し、統合版の通信をするクライアントで参加します。実行すると [Minecraft の EULA](https://www.minecraft.net/eula) に同意したことになります。普段の `runServer` とは別のフォルダーとポートを使うので、同時に動かせます。
+画面の開閉、値の受け渡し、コマンドの実行までを確かめますが、画面は描きません。見た目と Java 版の操作は自動テストの対象外なので、描画やパックを変えたときは実機で確かめます。
 
 `pnpm dev` の画面を使うときは、`/magicaldialog editor` のリンクの `#token=...` を開発用 URL の末尾に付けます。
 
@@ -165,6 +168,7 @@ plugin/    Paper との接続
   web/       HTTP サーバー、API
   command/ config/ placeholder/ api/
 skills/    AI にダイアログを作らせる SKILL。配布の定義は .claude-plugin
+e2e/       本物のサーバーを使うテスト
 designer/  Web デザイナー（React、Mantine、zustand）
   src/i18n/       画面の文言（英語と日本語）
   src/model/      型と座標計算。画面に依存しない

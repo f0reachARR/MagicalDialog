@@ -1,3 +1,5 @@
+import xyz.jpenilla.runpaper.task.RunServer
+
 plugins {
     java
     id("xyz.jpenilla.run-paper") version "3.0.2"
@@ -96,6 +98,16 @@ tasks {
         classpath = sourceSets.test.get().runtimeClasspath
         javaLauncher.set(project.javaToolchains.launcherFor(java.toolchain))
         args("8124")
+    }
+    // e2e/ のテストが使うサーバー。設定ファイルはテスト側が書く。普段の runServer とはフォルダーを分ける。
+    register<RunServer>("e2eServer") {
+        // Geyser がそのまま接続できる版どうしを組み合わせる。新しい Geyser には新しいサーバーか ViaVersion が要る
+        minecraftVersion("26.3")
+        runDirectory.set(layout.buildDirectory.dir("e2e-server"))
+        pluginJars.from(jar.flatMap { it.archiveFile })
+        downloadPlugins.url("https://download.geysermc.org/v2/projects/geyser/versions/2.12.1/builds/1279/downloads/spigot")
+        jvmArgs("-Dcom.mojang.eula.agree=true", "-Xmx2G")
+        standardInput = System.`in`
     }
     runServer {
         minecraftVersion(minecraftVersion)

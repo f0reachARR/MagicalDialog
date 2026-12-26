@@ -1,0 +1,9 @@
+{
+  "id": "confirm", "title": "Confirm", "width": 200, "height": 98,
+  "elements": [
+    { "id": "yes", "type": "hotspot", "x": 10, "y": 50, "w": 60, "h": 20,
+      "action": { "type": "command", "value": "me buys {arg:item} for {arg:price}", "close": true } },
+    { "id": "no", "type": "hotspot", "x": 80, "y": 50, "w": 60, "h": 20, "action": { "type": "open", "value": "shop" } },
+    { "id": "text", "type": "live", "text": "{arg:item}: {arg:price}", "x": 10, "y": 13, "w": 180, "h": 9 }
+  ]
+}

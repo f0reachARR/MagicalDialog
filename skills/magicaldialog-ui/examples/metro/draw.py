@@ -65,18 +65,19 @@ board.text(42, 19, "Server Metro", 14, "#ffffff")
 board.track([(24, 78), (204, 78)], RED)
 board.track([(24, 148), (72, 148), (111, 109), (111, 78)], BLUE)
 board.track([(204, 148), (156, 148), (117, 109), (117, 78)], GREEN)
-for _, name, x, y, *_ in STATIONS:
-    wide = 5 if name == "Market" else 0
-    board.rect(x - 6 - wide, y - 6, 12 + 2 * wide, 12, INK, 6)
-    board.rect(x - 3.5 - wide, y - 3.5, 7 + 2 * wide, 7, "#ffffff", 3.5)
-    board.text(x, y - 12, name, 9, INK, "ms")
 board.rect(228, 28, 112, 169, "#e6e3da")
-board.text(238, 58, "Where to?", 13, INK)
-board.rect(238, 64, 24, 2, INK)
-board.text(238, 80, "Point at a station\nto see what is there.", 8, GREY)
-board.rect(238, 172, 92, 17, INK, 3)
-board.text(284, 183.5, "Stay here", 8, "#ffffff", "ms")
 board.save("board.png")
+
+# Everything that someone may want to move or replace is an image of its own
+guide = Art(112, 140)
+guide.text(10, 30, "Where to?", 13, INK)
+guide.rect(10, 36, 24, 2, INK)
+guide.text(10, 52, "Point at a station\nto see what is there.", 8, GREY)
+guide.save("guide.png")
+close = Art(92, 17)
+close.rect(0, 0, 92, 17, INK, 3)
+close.text(46, 11.5, "Stay here", 8, "#ffffff", "ms")
+close.save("close.png")
 
 elements = [
     {"id": "board", "type": "image", "src": "board.png", "x": 0, "y": 0},
@@ -84,12 +85,18 @@ elements = [
      "align": "right", "color": "#ffffff", "shadow": False},
     {"id": "player", "type": "live", "text": "Ticket: {player}", "x": 12, "y": 175, "w": 200, "h": 9,
      "color": GREY, "shadow": False},
-    {"id": "close", "type": "hotspot", "x": 238, "y": 172, "w": 92, "h": 17, "action": {"type": "close"}},
+    {"id": "guide", "type": "image", "src": "guide.png", "x": 228, "y": 28},
+    {"id": "close", "type": "image", "src": "close.png", "x": 238, "y": 172, "action": {"type": "close"}},
 ]
 for key, name, x, y, line, color, command, text in STATIONS:
-    elements.append({"id": key, "type": "hotspot", "name": name, "x": x - 28, "y": y - 24, "w": 56, "h": 36,
-                     "action": {"type": "command", "value": command, "close": True}})
     wide = 5 if key == "market" else 0
+    station = Art(56, 36)
+    station.rect(22 - wide, 18, 12 + 2 * wide, 12, INK, 6)
+    station.rect(24.5 - wide, 20.5, 7 + 2 * wide, 7, "#ffffff", 3.5)
+    station.text(28, 12, name, 9, INK, "ms")
+    station.save(f"station-{key}.png")
+    elements.append({"id": key, "type": "image", "name": name, "src": f"station-{key}.png", "x": x - 28, "y": y - 24,
+                     "action": {"type": "command", "value": command, "close": True}})
     ring = Art(32, 22)
     ring.rect(16 - 10 - wide, 1, 20 + 2 * wide, 20, "#ffb81c", 10)
     ring.rect(16 - 6 - wide, 5, 12 + 2 * wide, 12, "#ffffff", 6)

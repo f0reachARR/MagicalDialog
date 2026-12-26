@@ -1,0 +1,14 @@
+{
+  "id": "shop", "title": "Shop", "width": 200, "height": 98,
+  "elements": [
+    { "id": "sword", "type": "hotspot", "x": 10, "y": 20, "w": 40, "h": 40,
+      "action": { "type": "open", "value": "confirm", "args": { "item": "sword", "price": "50" } } },
+    { "id": "shield", "type": "hotspot", "x": 60, "y": 20, "w": 40, "h": 40, "tooltip": "<gold>Shield</gold>",
+      "action": { "type": "open", "value": "confirm", "args": { "item": "shield", "price": "80" } } },
+    { "id": "vip", "type": "hotspot", "x": 110, "y": 20, "w": 40, "h": 40, "when": { "type": "permission", "left": "e2e.vip" },
+      "action": { "type": "command", "value": "me got a secret" } },
+    { "id": "next", "type": "hotspot", "x": 160, "y": 20, "w": 30, "h": 40,
+      "action": { "type": "open", "value": "shop", "args": { "page": "2" } } },
+    { "id": "page", "type": "live", "text": "{player} page {arg:page}", "x": 10, "y": 76, "w": 180, "h": 9 }
+  ]
+}
