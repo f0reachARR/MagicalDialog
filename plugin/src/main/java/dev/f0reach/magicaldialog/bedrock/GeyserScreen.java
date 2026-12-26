@@ -17,7 +17,6 @@ import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.geysermc.api.util.InputMode;
-import org.geysermc.cumulus.form.SimpleForm;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.geyser.api.connection.GeyserConnection;
 import org.geysermc.geyser.api.event.EventRegistrar;
@@ -30,6 +29,7 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
     private final Plugin plugin;
     private final DialogLibrary library;
     private final Path directory;
+    private final FormSender forms = new FormSender();
     private volatile ClickHandler handler = (player, session, element) -> { };
     private Prepared prepared;
 
@@ -95,11 +95,9 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
         if (connection == null || form == null) {
             return;
         }
-        final SimpleForm.Builder builder = SimpleForm.builder().title(form.title(context, selected)).content("");
-        form.entries(context).forEach(builder::button);
-        builder.validResultHandler(response -> player.getScheduler().run(plugin,
-            task -> clicked(player, session, context, form, selected, response.clickedButtonId()), null));
-        connection.sendForm(builder);
+        forms.send(connection, form.title(context, selected), form.entries(context),
+            index -> player.getScheduler().run(plugin,
+                task -> clicked(player, session, context, form, selected, index), null));
     }
 
     private void clicked(
