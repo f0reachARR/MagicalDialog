@@ -55,7 +55,7 @@ test('追加できる部品は、どれも初期値のまま保存できる', as
   await create(page, '空で作成', 'parts')
   await button(page, '入力欄を追加').click()
   await button(page, 'ボタンを追加').click()
-  await expect(page.getByText('統合版の人には絵や動的テキストが出ず')).toBeVisible()
+  await expect(page.getByText('統合版では絵や動的テキストが出ず')).toHaveCount(2)
   for (const name of ['パネル', 'テキスト', 'ボタン', '動的テキスト', 'クリック領域']) await button(page, name).click()
   await save(page)
   expect(await loaded(page, 'parts')).toBe(true)

@@ -10,6 +10,8 @@ import { ActionEditor } from './ActionEditor'
 import { InputFields } from './InputFields'
 import { ItemList } from './ItemList'
 
+const BEDROCK_NOTE = '1 つでも使うと、統合版では絵や動的テキストが出ず、標準の入力欄とボタンだけになります。'
+
 export function DialogInspector({ design: d }: { design: Design }) {
   const bedrock = useWorkspace((s) => s.meta.bedrock)
   return (
@@ -32,9 +34,7 @@ export function DialogInspector({ design: d }: { design: Design }) {
       </Section>
 
       <Section title="標準の入力欄">
-        {bedrock && (d.inputs.length > 0 || d.buttons.length > 0) && (
-          <Hint warn>標準の入力欄かボタンを使うと、統合版の人には絵や動的テキストが出ず、入力欄とボタンだけになります。</Hint>
-        )}
+        {bedrock && d.inputs.length > 0 && <Hint warn>{BEDROCK_NOTE}</Hint>}
         <Hint>キャンバスの下に並びます。値は標準ボタンからだけ送信でき、コマンド内で {'{input:キー}'} として使えます。</Hint>
         <ItemList
           items={d.inputs}
@@ -48,6 +48,8 @@ export function DialogInspector({ design: d }: { design: Design }) {
       </Section>
 
       <Section title="標準ボタン">
+        <Hint>入力欄の下に並びます。入力欄の値を送らないなら、キャンバスに置く「ボタン」で足ります。</Hint>
+        {bedrock && <Hint warn={d.buttons.length > 0}>{BEDROCK_NOTE}</Hint>}
         {d.buttons.length > 0 && (
           <NumberField label="列数" value={d.buttonColumns} min={1} max={8} onChange={(buttonColumns) => patchDesign({ buttonColumns }, 'columns')} />
         )}
