@@ -12,6 +12,7 @@ repositories {
 }
 
 dependencies {
+    implementation(project(":core"))
     compileOnly("io.papermc.paper:paper-api:$minecraftVersion.build.135-stable")
     compileOnly("me.clip:placeholderapi:2.12.3") { isTransitive = false }
 
@@ -30,22 +31,27 @@ val designerDir = rootProject.layout.projectDirectory.dir("designer")
 
 val installDesigner = tasks.register<Exec>("installDesigner") {
     workingDir(designerDir)
-    commandLine("npm", "ci", "--no-audit", "--no-fund")
-    inputs.file(designerDir.file("package-lock.json"))
-    outputs.file(designerDir.file("node_modules/.package-lock.json"))
+    commandLine("pnpm", "install", "--frozen-lockfile")
+    inputs.files(
+        designerDir.file("package.json"),
+        designerDir.file("pnpm-lock.yaml"),
+        designerDir.file("pnpm-workspace.yaml"),
+    )
+    outputs.file(designerDir.file("node_modules/.modules.yaml"))
 }
 
 val buildDesigner = tasks.register<Exec>("buildDesigner") {
     dependsOn(installDesigner)
     workingDir(designerDir)
-    commandLine("npm", "run", "build")
+    commandLine("pnpm", "run", "build")
     inputs.dir(designerDir.dir("src"))
     inputs.files(
         designerDir.file("index.html"),
         designerDir.file("package.json"),
         designerDir.file("vite.config.ts"),
         designerDir.file("tsconfig.json"),
-        "src/main/resources/font-widths.txt",
+        designerDir.file("postcss.config.cjs"),
+        rootProject.layout.projectDirectory.file("core/src/main/resources/font-widths.txt"),
     )
     outputs.dir(designerDir.dir("dist"))
 }
@@ -73,6 +79,7 @@ tasks {
     }
     jar {
         archiveBaseName.set("MagicalDialog")
+        from(project(":core").sourceSets.main.map { it.output })
     }
     test {
         useJUnitPlatform()

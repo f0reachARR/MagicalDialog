@@ -1,26 +1,32 @@
 package dev.f0reach.magicaldialog;
 
-import dev.f0reach.magicaldialog.design.DesignStore;
-import dev.f0reach.magicaldialog.render.CanvasComposer;
-import dev.f0reach.magicaldialog.render.DialogFactory;
-import dev.f0reach.magicaldialog.render.FontMetrics;
-import dev.f0reach.magicaldialog.render.LiveTextLayout;
+import dev.f0reach.magicaldialog.action.ActionExecutor;
+import dev.f0reach.magicaldialog.command.DialogCommand;
+import dev.f0reach.magicaldialog.config.PluginConfig;
+import dev.f0reach.magicaldialog.core.DialogLibrary;
+import dev.f0reach.magicaldialog.core.canvas.CanvasComposer;
+import dev.f0reach.magicaldialog.core.design.DesignStore;
+import dev.f0reach.magicaldialog.core.text.FontMetrics;
+import dev.f0reach.magicaldialog.core.text.LiveTextLayout;
+import dev.f0reach.magicaldialog.dialog.DialogFactory;
+import dev.f0reach.magicaldialog.dialog.DialogListener;
+import dev.f0reach.magicaldialog.dialog.DialogService;
+import dev.f0reach.magicaldialog.pack.PackSender;
+import dev.f0reach.magicaldialog.placeholder.PlayerContext;
+import dev.f0reach.magicaldialog.web.PlayerGateway;
+import dev.f0reach.magicaldialog.web.PublicAddress;
 import dev.f0reach.magicaldialog.web.TokenStore;
 import dev.f0reach.magicaldialog.web.WebServer;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.io.IOException;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiFunction;
 import java.util.logging.Level;
-import me.clip.placeholderapi.PlaceholderAPI;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
+/** 部品の組み立てと起動だけを行う。 */
 public final class MagicalDialogPlugin extends JavaPlugin {
     private WebServer web;
     private DialogService service;
@@ -28,35 +34,32 @@ public final class MagicalDialogPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        final FileConfiguration config = getConfig();
-        final boolean allowConsole = config.getBoolean("console-actions", false);
-        final DialogRegistry registry = new DialogRegistry(
-            new DesignStore(getDataPath().resolve("dialogs")), allowConsole, getLogger());
-        final TokenStore tokens = new TokenStore(Duration.ofHours(Math.max(1, config.getLong("web.token-hours", 12))));
+        final PluginConfig config = PluginConfig.from(getConfig());
+        final DialogLibrary library = new DialogLibrary(new DesignStore(getDataPath().resolve("dialogs")),
+            config.consoleActions(), config.hoverEffects(), getLogger());
+        final TokenStore tokens = new TokenStore(config.web().tokenLifetime());
         try {
-            registry.reload();
-            web = new WebServer(
-                config.getString("web.bind", "0.0.0.0"), config.getInt("web.port", 8123),
-                config.getString("web.public-url", ""), allowConsole,
-                registry, tokens, new Gateway(), getLogger());
+            library.reload();
+            web = new WebServer(config, library, tokens, new Gateway(), getLogger());
         } catch (final IOException e) {
             getLogger().log(Level.SEVERE, "起動できません。web.port が他のプロセスと重複していないか確認してください", e);
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
 
-        final PackSender packs = new PackSender(this, registry, web,
-            config.getBoolean("pack.required", false),
-            MiniMessage.miniMessage().deserialize(config.getString("pack.prompt", "")));
-        service = new DialogService(this, registry,
-            new DialogFactory(new CanvasComposer(new LiveTextLayout(FontMetrics.load()))), packs,
-            config.getBoolean("pack.send-on-join", true), allowConsole, placeholders());
-        getServer().getPluginManager().registerEvents(service, this);
-        final DialogCommand command = new DialogCommand(this, registry, service, web, tokens);
+        final PublicAddress address = new PublicAddress(config.web().publicUrl(), web.port());
+        final PackSender packs = new PackSender(this, library, address, config.pack());
+        final PlayerContext.Factory contexts = PlayerContext.Factory.detect();
+        final CanvasComposer composer = new CanvasComposer(new LiveTextLayout(FontMetrics.load()));
+        service = new DialogService(library, new DialogFactory(composer), packs, contexts, config.hoverEffects());
+        final ActionExecutor actions = new ActionExecutor(this, service, config.consoleActions());
+        getServer().getPluginManager().registerEvents(packs, this);
+        getServer().getPluginManager().registerEvents(new DialogListener(this, service, actions, contexts), this);
+        final DialogCommand command = new DialogCommand(this, library, service, address, tokens);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
             event.registrar().register(command.node(), "MagicalDialog", List.of("mdialog")));
         web.start();
-        getLogger().info(registry.snapshot().dialogs().size() + " 個のダイアログを読み込みました。HTTP ポート: " + web.port());
+        getLogger().info(library.snapshot().dialogs().size() + " 個のダイアログを読み込みました。HTTP ポート: " + web.port());
     }
 
     @Override
@@ -76,14 +79,7 @@ public final class MagicalDialogPlugin extends JavaPlugin {
         return service.open(player, id, args);
     }
 
-    private BiFunction<Player, String, String> placeholders() {
-        if (getServer().getPluginManager().getPlugin("PlaceholderAPI") == null) {
-            return (player, token) -> token;
-        }
-        return PlaceholderAPI::setPlaceholders;
-    }
-
-    private final class Gateway implements WebServer.PlayerGateway {
+    private final class Gateway implements PlayerGateway {
         @Override
         public Iterable<String> names() {
             return Bukkit.getOnlinePlayers().stream().map(Player::getName).sorted().toList();

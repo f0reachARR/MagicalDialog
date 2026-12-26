@@ -1,0 +1,83 @@
+package dev.f0reach.magicaldialog.pack;
+
+import dev.f0reach.magicaldialog.config.PluginConfig;
+import dev.f0reach.magicaldialog.core.DialogLibrary;
+import dev.f0reach.magicaldialog.web.PublicAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.kyori.adventure.resource.ResourcePackInfo;
+import net.kyori.adventure.resource.ResourcePackRequest;
+import net.kyori.adventure.resource.ResourcePackStatus;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.Plugin;
+
+/** プレイヤーごとに適用済みのパックを覚え、古い場合だけ送り直す。 */
+public final class PackSender implements Listener {
+    private static final UUID PACK_ID = UUID.nameUUIDFromBytes("magicaldialog".getBytes(StandardCharsets.UTF_8));
+
+    private final Plugin plugin;
+    private final DialogLibrary library;
+    private final PublicAddress address;
+    private final PluginConfig.Pack config;
+    private final Map<UUID, String> applied = new ConcurrentHashMap<>();
+
+    public PackSender(
+        final Plugin plugin, final DialogLibrary library, final PublicAddress address,
+        final PluginConfig.Pack config
+    ) {
+        this.plugin = plugin;
+        this.library = library;
+        this.address = address;
+        this.config = config;
+    }
+
+    /** 最新のパックが適用された状態で then を実行する。結果はプレイヤーのスレッドで返す。 */
+    public void ensure(final Player player, final Runnable then, final Runnable failed) {
+        final String hash = library.snapshot().hash();
+        if (hash.equals(applied.get(player.getUniqueId()))) {
+            then.run();
+            return;
+        }
+        final ResourcePackInfo info = ResourcePackInfo.resourcePackInfo(
+            PACK_ID, URI.create(address.urlFor(player) + "/pack/" + hash + ".zip"), hash);
+        player.sendResourcePacks(ResourcePackRequest.resourcePackRequest()
+            .packs(info)
+            .required(config.required())
+            .prompt(config.prompt())
+            .replace(false)
+            .callback((id, status, audience) -> {
+                // DISCARDED は、同じ ID の新しい要求に置き換えられたことを示す
+                if (status.intermediate() || status == ResourcePackStatus.DISCARDED) {
+                    return;
+                }
+                final boolean ok = status == ResourcePackStatus.SUCCESSFULLY_LOADED;
+                if (ok) {
+                    applied.put(player.getUniqueId(), hash);
+                } else {
+                    applied.remove(player.getUniqueId());
+                    plugin.getLogger().warning(player.getName() + " のリソースパック適用に失敗: " + status);
+                }
+                player.getScheduler().run(plugin, task -> (ok ? then : failed).run(), null);
+            })
+            .build());
+    }
+
+    @EventHandler
+    public void onJoin(final PlayerJoinEvent event) {
+        if (config.sendOnJoin() && !library.snapshot().dialogs().isEmpty()) {
+            ensure(event.getPlayer(), () -> { }, () -> { });
+        }
+    }
+
+    @EventHandler
+    public void onQuit(final PlayerQuitEvent event) {
+        applied.remove(event.getPlayer().getUniqueId());
+    }
+}
