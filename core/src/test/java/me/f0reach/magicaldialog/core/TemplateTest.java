@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
+import java.util.Map;
 import me.f0reach.magicaldialog.core.design.ActionType;
 import me.f0reach.magicaldialog.core.design.Design;
 import me.f0reach.magicaldialog.core.design.DesignValidator;
@@ -20,6 +21,17 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /** 保存できたダイアログは必ず開けること。 */
 final class TemplateTest {
+    @Test
+    void 渡す引数は今の値を引き継いで上書きする() {
+        final Design.Action open = new Design.Action(ActionType.OPEN, "confirm", false,
+            Map.of("price", "{arg:base}0", "item", "sword"));
+        final Map<String, String> current = Map.of("base", "5", "item", "old", "page", "2");
+        assertEquals(Map.of("base", "5", "item", "sword", "page", "2", "price", "50"), open.passedArgs(
+            current, token -> token.equals("{arg:base}") ? "5" : null));
+        final Design.Action growing = new Design.Action(ActionType.OPEN, "x", false, Map.of("a", "b".repeat(5000)));
+        assertEquals(1024, growing.passedArgs(Map.of(), token -> null).get("a").length());
+    }
+
     private static void validate(final ElementType type, final String text, final String tooltip, final String url)
         throws InvalidDesignException {
         DesignValidator.validate(new Design(1, "test", "", 40, 26, 1, true, List.of(new Design.Element(

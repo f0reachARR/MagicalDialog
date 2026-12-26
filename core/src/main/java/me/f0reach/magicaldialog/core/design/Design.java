@@ -1,7 +1,13 @@
 package me.f0reach.magicaldialog.core.design;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.function.UnaryOperator;
+import me.f0reach.magicaldialog.core.text.Template;
 
 /**
  * デザイナーが保存する design.json のうち、サーバーが使う部分。
@@ -86,7 +92,31 @@ public record Design(
         }
     }
 
-    public record Action(ActionType type, String value, boolean close) {
+    /** @param args 別のダイアログを開くときに渡す引数。値はテンプレート */
+    public record Action(ActionType type, String value, boolean close, Map<String, String> args) {
+        /** 開くたびに自分自身へ継ぎ足すデザインでも、際限なく伸びないようにする。 */
+        private static final int MAX_ARG_LENGTH = 1024;
+
+        public Action {
+            // 並びが変わると統合版のパックが別物になるので、名前順に固定する
+            args = args == null ? Map.of() : Collections.unmodifiableMap(new TreeMap<>(args));
+        }
+
+        public Action(final ActionType type, final String value, final boolean close) {
+            this(type, value, close, null);
+        }
+
+        /** 今の引数を引き継ぎ、同じ名前のものだけ置き換える。 */
+        public Map<String, String> passedArgs(
+            final Map<String, String> current, final UnaryOperator<String> resolver
+        ) {
+            final Map<String, String> out = new HashMap<>(current);
+            args.forEach((name, template) -> {
+                final String value = Template.plain(template, resolver);
+                out.put(name, value.length() > MAX_ARG_LENGTH ? value.substring(0, MAX_ARG_LENGTH) : value);
+            });
+            return out;
+        }
     }
 
     public record Condition(ConditionType type, String left, String right) {

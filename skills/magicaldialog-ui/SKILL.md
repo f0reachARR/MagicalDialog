@@ -12,7 +12,8 @@ You make a dialog from two things:
 - **A JSON design**: where each image goes, what can be clicked, and text that the server fills in.
 
 `scripts/dialog.py` checks the design, makes preview images, and packages it. It does not draw anything.
-It needs Python 3.9 or later and Pillow 10.1 or later. No Minecraft server is needed.
+`args` needs version 0.2.0 or later of the plugin; everything else works with any version.
+The script needs Python 3.9 or later and Pillow 10.1 or later. No Minecraft server is needed.
 Paths here are relative to the folder of this file.
 
 ## Steps
@@ -71,12 +72,13 @@ Hover images cover live text and cannot contain any. If an item has a live price
 
 **One background, many hotspots.** Draw the whole screen as one image and put `hotspot` elements over the items. Separate images are only needed for things that change or that someone will want to move.
 
-**Tabs and pages.** Make one dialog per tab and link them with the `open` action.
+**Tabs and pages.** Let the dialog open itself with `"args": { "tab": "weapons" }`, and show each part with `when` comparing `{arg:tab}`. The argument is empty when the dialog is first opened, so let an empty `tab` stand for the first tab: compare with `""`, and pass `"tab": ""` to go back to it. If the tabs share little, make one dialog per tab instead.
 
 **Different players, different content.** Use `when` with a permission, or compare values. Preview each case with `--permission` and `--set`.
 
 **Confirmation.** Open a second small dialog with `open` before something that cannot be undone.
-`open` cannot pass on which item was clicked, so each item needs its own confirmation dialog. Generate them from one list in your script. If a price appears in both dialogs, tell the user to change it in both.
+One confirmation dialog is enough for all items: pass the item with `args`, such as `"args": { "item": "sword", "name": "Iron Sword", "price": "50" }`. The confirmation shows `{arg:name}` and `{arg:price}` as live text, runs `buy {arg:item}`, and picks the picture with `when`. Preview it with `--set arg:item=sword --set arg:name=...`.
+The shop then has each price twice, in its live text and in `args`. Tell the user to change both. If the shop's plugin offers the price through PlaceholderAPI, use that instead, so that the shown price is always the real one.
 
 ## Quality checks
 
@@ -92,7 +94,7 @@ Hover images cover live text and cannot contain any. If an item has a live price
 - The dialog only shows prices and runs commands. It does not charge anyone or check balances. Tell the user if the server's command has to do that.
 - Only use fonts and images whose license allows redistribution, because players download them. Tell the user which font you used and its license. For Japanese, look for an SIL Open Font License font such as Noto (`fc-list :lang=ja` lists installed ones). Do not copy Minecraft's own textures, or logos and characters of others.
 - `console` actions run with full server rights and are off by default. Use them only when the user asks, and never put `{input:...}` in one.
-- `{input:...}` holds whatever a player typed. Do not use it in a command where that could do harm.
+- `{input:...}` holds whatever a player typed. Do not use it in a command where that could do harm. The same goes for an `{arg:...}` that was filled from an input.
 
 ## Changing an existing dialog
 

@@ -4,6 +4,8 @@ export interface Action {
   type: ActionType
   value: string
   close: boolean
+  /** 別のダイアログを開くときに渡す {arg:名前} の値 */
+  args?: Record<string, string>
 }
 
 export interface Condition {

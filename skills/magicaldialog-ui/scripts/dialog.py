@@ -57,13 +57,21 @@ def integer(value, where):
 
 
 def check_action(action, where):
-    known(action, {"type", "value", "close"}, f"{where} action")
+    known(action, {"type", "value", "close", "args"}, f"{where} action")
     kind, value = action.get("type"), action.get("value", "")
     require(kind in ACTIONS, f"{where}: action type must be one of {', '.join(ACTIONS)}")
     require(not ACTIONS[kind] or str(value).strip(), f"{where}: action '{kind}' needs a value")
     require(kind != "open" or re.fullmatch(r"[a-z0-9_-]{1,64}", value), f"{where}: 'open' needs a dialog id")
     require(kind != "url" or re.match(r"https?://", value), f"{where}: 'url' must start with https:// or http://")
-    return {"type": kind, "value": value, "close": bool(action.get("close", False))}
+    checked = {"type": kind, "value": value, "close": bool(action.get("close", False))}
+    if "args" in action:
+        args = action["args"]
+        require(kind == "open", f"{where}: only 'open' can pass args")
+        require(isinstance(args, dict) and all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", k) for k in args),
+                f"{where}: args must be an object. Names may contain a-z, A-Z, 0-9, _ and -")
+        require(all(isinstance(v, str) or type(v) is int for v in args.values()), f"{where}: args must be text")
+        checked["args"] = {k: str(v) for k, v in args.items()}
+    return checked
 
 
 def load_image(e, design, folder, where):
@@ -190,6 +198,8 @@ def load(path):
     texts = [(f"element {e['id']}", v) for e in elements
              for v in (e.get("text"), e.get("tooltip"), e.get("action", {}).get("value"), *e.get("when", {}).values())]
     texts += [(f"button {i}", v) for i, b in enumerate(buttons) for v in (b["label"], b["tooltip"], b["action"]["value"])]
+    actions = [x["action"] for x in elements + buttons if "action" in x]
+    texts += [("args of an action", v) for a in actions for v in a.get("args", {}).values()]
     for where, text in texts:
         for name in TOKEN.findall(text or ""):
             if name not in SAMPLES and not name.startswith(("arg:", "input:")):

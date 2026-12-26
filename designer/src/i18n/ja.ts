@@ -13,6 +13,8 @@ export const ja = {
   copyText: 'コピーする文字',
   eventName: 'イベント名',
   action: '動作',
+  args: '渡す値',
+  argsHint: '1 行に 1 つ、名前=値 の形で書きます。開いた先で {arg:名前} として使えます。',
   closeOnRun: '実行時に閉じる',
   hoverDisplay: 'ホバー時の表示',
   description: '説明',

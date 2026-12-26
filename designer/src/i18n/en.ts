@@ -14,6 +14,8 @@ export const en: typeof ja = {
   copyText: 'Text to copy',
   eventName: 'Event name',
   action: 'Action',
+  args: 'Values to pass',
+  argsHint: 'One name=value per line. The dialog that opens can use them as {arg:name}.',
   closeOnRun: 'Close when run',
   hoverDisplay: 'Shown on hover',
   description: 'Description',

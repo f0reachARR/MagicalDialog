@@ -32,7 +32,7 @@ public final class ActionExecutor {
             case COMMAND -> player.performCommand(command(action.value(), context));
             case CONSOLE -> console(command(action.value(), context));
             case OPEN -> {
-                if (!service.open(player, action.value(), session.args())) {
+                if (!service.open(player, action.value(), action.passedArgs(session.args(), context))) {
                     plugin.getLogger().warning(
                         Text.MISSING_TARGET.of(session.dialogId(), action.value()).toString());
                 }

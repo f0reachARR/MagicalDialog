@@ -90,6 +90,14 @@ class SkillTest(unittest.TestCase):
             self.assertIn(part, text)
         self.assertEqual(3, len(warnings), text)
 
+    def test_開く先に値を渡せる(self):
+        area = {"id": "a", "type": "hotspot", "x": 0, "y": 0, "w": 20, "h": 20}
+        action = {"type": "open", "value": "b", "args": {"price": 50, "page": "{arg:page}"}}
+        d, _, _ = dialog.load(self.design({**area, "action": action}))
+        self.assertEqual({"price": "50", "page": "{arg:page}"}, d["elements"][0]["action"]["args"])
+        self.assertProblem("only 'open'", {**area, "action": {"type": "close", "args": {}}})
+        self.assertProblem("Names may", {**area, "action": {**action, "args": {"a b": "1"}}})
+
     def test_小さい絵は整数倍に拡大する(self):
         _, art, _ = dialog.load(self.design({"id": "a", "type": "image", "src": "a.png", "x": 0, "y": 0, "w": 40, "h": 20}))
         self.assertEqual((160, 80), art["a"].size)

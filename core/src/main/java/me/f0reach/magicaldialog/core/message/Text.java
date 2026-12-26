@@ -42,6 +42,7 @@ public enum Text {
     BAD_ACTION_TYPE,
     EMPTY_ACTION,
     BAD_OPEN_TARGET,
+    BAD_ARG,
     BAD_URL_SCHEME,
     BAD_URL,
     CONSOLE_DISABLED,

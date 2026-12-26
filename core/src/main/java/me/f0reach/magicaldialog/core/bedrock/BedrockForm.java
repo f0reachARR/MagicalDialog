@@ -67,7 +67,7 @@ public record BedrockForm(
     public List<String> entries(final RenderContext context) {
         final List<String> out = new ArrayList<>();
         for (final Design.Element element : buttons) {
-            out.add(Conditions.test(element.when(), context) ? label(element) : "");
+            out.add(Conditions.test(element.when(), context) ? label(element, context) : "");
         }
         for (final Design.Element element : live) {
             out.add(Conditions.test(element.when(), context)
@@ -77,10 +77,11 @@ public record BedrockForm(
         return out;
     }
 
-    private static String label(final Design.Element element) {
+    private static String label(final Design.Element element, final RenderContext context) {
         if (element.text() != null && !element.text().isBlank()) {
             return element.text();
         }
-        return element.hasTooltip() ? element.tooltip() : element.id();
+        return element.hasTooltip()
+            ? BedrockText.of(Template.render(element.tooltip(), context)) : element.id();
     }
 }

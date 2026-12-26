@@ -52,12 +52,13 @@ The designer and in-game messages are available in English and Japanese.
 You can use these values in live text, tooltips, commands and URLs:
 
 - `{player}` `{uuid}` `{world}` `{online}` `{max}` `{level}` `{health}` `{ping}` `{x}` `{y}` `{z}`
-- `{arg:name}`: an argument given when the dialog was opened
+- `{arg:name}`: an argument given when the dialog was opened, by a command, another plugin, or an "Open another dialog" action
 - `{input:key}`: the value of a standard input (only in commands of standard buttons)
 - `%...%`: PlaceholderAPI
 
 Live text and tooltips also support MiniMessage formatting. Legacy `§` codes are not supported.
 Elements can be shown only to players with a permission, or only when two values are equal. Combined with `{arg:tab}`, this lets you build tabs.
+An action that opens a dialog can pass values to it, so one confirmation dialog can serve every item in a shop.
 
 ## Making dialogs with AI
 

@@ -1,8 +1,9 @@
-import { Autocomplete, TextInput } from '@mantine/core'
+import { Autocomplete, Textarea, TextInput } from '@mantine/core'
 import { CheckField, SelectField, type Options } from '../../components/fields'
 import type { Action, ActionType } from '../../model/types'
 import { useWorkspace } from '../../store/workspace'
 import { t } from '../../i18n'
+import { useState } from 'react'
 
 const ACTIONS: Options<ActionType> = [
   ['none', t.actionNone],
@@ -26,6 +27,39 @@ const VALUES: Partial<Record<ActionType, { label: string; placeholder: string }>
 
 const CLOSABLE: ActionType[] = ['command', 'console', 'event']
 
+const format = (args: Record<string, string> = {}) =>
+  Object.entries(args).map(([name, value]) => `${name}=${value}`).join('\n')
+
+const parse = (text: string) =>
+  Object.fromEntries(text.split('\n').flatMap((line) => {
+    const at = line.indexOf('=')
+    return at > 0 ? [[line.slice(0, at).trim(), line.slice(at + 1).trim()]] : []
+  }))
+
+/** 書きかけの行は親へ伝えず、欄にだけ残す。 */
+function ArgsField({ value, onChange }: { value: Action['args']; onChange: (args: Record<string, string>) => void }) {
+  const current = format(value)
+  const [draft, setDraft] = useState<{ text: string; value: string } | null>(null)
+  return (
+    <Textarea
+      size="xs"
+      label={t.args}
+      description={t.argsHint}
+      placeholder={'item=sword\nprice=50'}
+      autosize
+      minRows={2}
+      value={draft?.value === current ? draft.text : current}
+      onChange={(e) => {
+        const text = e.currentTarget.value
+        const args = parse(text)
+        setDraft({ text, value: format(args) })
+        if (format(args) !== current) onChange(args)
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  )
+}
+
 export function ActionEditor({ value, onChange }: { value: Action; onChange: (action: Action) => void }) {
   const allowConsole = useWorkspace((s) => s.meta.consoleActions)
   const dialogs = useWorkspace((s) => s.dialogs)
@@ -40,7 +74,10 @@ export function ActionEditor({ value, onChange }: { value: Action; onChange: (ac
         onChange={(type) => onChange({ type, value: '', close: type === 'command' || type === 'close' })}
       />
       {field && value.type === 'open' && (
-        <Autocomplete size="xs" {...field} value={value.value} data={dialogs.map((d) => d.id)} onChange={setValue} />
+        <>
+          <Autocomplete size="xs" {...field} value={value.value} data={dialogs.map((d) => d.id)} onChange={setValue} />
+          <ArgsField value={value.args} onChange={(args) => onChange({ ...value, args })} />
+        </>
       )}
       {field && value.type !== 'open' && (
         <TextInput {...field} value={value.value} onChange={(e) => setValue(e.currentTarget.value)} />

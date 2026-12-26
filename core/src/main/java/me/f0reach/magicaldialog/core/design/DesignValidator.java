@@ -111,6 +111,9 @@ public final class DesignValidator {
         check(a.type() != null, Text.BAD_ACTION_TYPE.of(where));
         check(!a.type().needsValue() || a.value() != null && !a.value().isBlank(), Text.EMPTY_ACTION.of(where));
         check(a.type() != ActionType.OPEN || ID.matcher(a.value()).matches(), Text.BAD_OPEN_TARGET.of(where));
+        for (final var arg : a.args().entrySet()) {
+            check(KEY.matcher(arg.getKey()).matches() && arg.getValue() != null, Text.BAD_ARG.of(where, arg.getKey()));
+        }
         check(a.type() != ActionType.URL || a.value().startsWith("https://") || a.value().startsWith("http://"),
             Text.BAD_URL_SCHEME.of(where));
         check(a.type() != ActionType.URL || Template.url(a.value(), token -> "x") != null,

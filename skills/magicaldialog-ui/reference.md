@@ -62,19 +62,25 @@ The target must be an image or hotspot without its own `hoverOf`. Hover images c
 | `type` | `value` |
 | --- | --- |
 | `command` | Command run as the player. The leading `/` is optional |
-| `open` | Id of another dialog. It gets the arguments that this dialog was opened with; you cannot add any |
+| `open` | Id of another dialog. It gets the arguments that this dialog was opened with, plus those in `args` |
 | `close` | Not used |
 | `url` | Link starting with `https://` or `http://` |
 | `copy` | Text to copy |
 | `event` | Name passed to other plugins through `DialogActionEvent` |
 | `console` | Command run by the console. Off by default on servers |
 
+`open` can pass values. The dialog that opens reads them as `{arg:name}`. A name that already exists is replaced.
+
+```json
+"action": { "type": "open", "value": "confirm", "args": { "item": "sword", "price": "50", "from": "{arg:page}" } }
+```
+
 ## Values
 
 These work in live text, tooltips, action values and conditions:
 
 - `{player}` `{uuid}` `{world}` `{online}` `{max}` `{level}` `{health}` `{ping}` `{x}` `{y}` `{z}`
-- `{arg:name}`: given when the dialog is opened: `/magicaldialog open shop Steve tab=weapons` (needs admin permission), or from another plugin
+- `{arg:name}`: given by `args` of an `open` action, by `/magicaldialog open shop Steve tab=weapons` (needs admin permission), or by another plugin
 - `{input:key}`: value of a vanilla input, only in actions of vanilla buttons
 - `%name%`: PlaceholderAPI, if installed
 

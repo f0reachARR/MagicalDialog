@@ -146,6 +146,22 @@ test('画像とフォントは、別のダイアログに貼っても残る', as
   expect(Object.keys(design.fonts)).toEqual(['DotGothic16 (2)'])
 })
 
+test('開く先のダイアログに値を渡せる', async ({ page }) => {
+  await create(page, '空で作成', 'shop')
+  await button(page, 'クリック領域').click()
+  await page.getByRole('combobox', { name: '動作', exact: true }).click()
+  await page.getByRole('option', { name: '別のダイアログを開く' }).click()
+  await page.getByRole('combobox', { name: 'ダイアログ', exact: true }).fill('confirm')
+  await page.getByRole('textbox', { name: '渡す値' }).pressSequentially('item=sword\nprice={arg:base}\n書きかけ')
+  await save(page)
+  const headers = { Authorization: `Bearer ${await token(page)}` }
+  const design = await (await page.request.get('/api/dialogs/shop', { headers })).json()
+  expect(design.elements[0].action.args).toEqual({ item: 'sword', price: '{arg:base}' })
+  await page.getByRole('textbox', { name: '渡す値' }).fill('日本語=1')
+  await button(page, '保存').click()
+  await expect(notice(page, '渡す値の名前には')).toContainText('「クリック領域」')
+})
+
 test('AI 用のスクリプトで作ったものを、デザイナーで保存しても絵が変わらない', async ({ page }, info) => {
   const skill = '../skills/magicaldialog-ui'
   execFileSync('python3', [`${skill}/examples/metro/draw.py`, info.outputPath('art')])
