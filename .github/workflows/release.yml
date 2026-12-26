@@ -1,21 +1,48 @@
 name: Release
 
-# v1.2.3 の形のタグを push すると、jar を付けたリリースを公開する
+# main への push のたびに、次の版のリリース PR を作るか更新する。
+# その PR をマージすると、下書きのリリースができる。テストに通ったら jar を付けて公開する。
 on:
   push:
-    tags: ['v*']
+    branches: [main]
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
 
 jobs:
-  release:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+
+  # GITHUB_TOKEN で作ったタグは別のワークフローを起動しないので、同じワークフローで続ける
+  publish:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.created == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
       - name: タグと gradle.properties の版が同じか確かめる
-        run: grep -Fx "version=${GITHUB_REF_NAME#v}" gradle.properties
+        run: grep -Fx "version=${TAG#v}" gradle.properties
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -33,6 +60,9 @@ jobs:
       - run: pip install pillow && python tools/test_skill.py
       - run: pnpm test && pnpm e2e
         working-directory: designer
-      - run: gh release create "$GITHUB_REF_NAME" plugin/build/libs/*.jar --verify-tag --generate-notes
+      - name: jar を付けて公開する
+        run: |
+          gh release upload "$TAG" plugin/build/libs/*.jar --clobber
+          gh release edit "$TAG" --draft=false --latest
         env:
           GH_TOKEN: ${{ github.token }}

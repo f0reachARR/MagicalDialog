@@ -184,8 +184,12 @@ designer/  Web デザイナー（React、Mantine、zustand）
 
 ### リリースする
 
-1. `gradle.properties` の `version` を上げてコミットします。
-2. `v` と版をつなげたタグ（例：`v0.1.0`）を push します。GitHub Actions がテストの後、jar を付けたリリースを公開します。
+[release-please](https://github.com/googleapis/release-please) を使います。版の番号とタグは手で変えません。
+
+1. コミットの件名を [Conventional Commits](https://www.conventionalcommits.org/ja/) の形で書いて `main` に入れると、次の版のリリース PR が自動で作られ、以後の変更で更新されます。`feat:` と `fix:` が `CHANGELOG.md` に載ります。
+2. PR をマージすると、GitHub Actions がテストの後、jar を付けたリリースを公開します。テストに失敗した場合は下書きのまま残ります。原因が一時的なものなら、失敗したジョブを再実行します。
+
+版は、`fix:` で 0.0.1、`feat:` で 0.1.0 上がります。1.0.0 より前は、互換性のない変更（`feat!:` など）でも 0.1.0 上がるだけです。
 
 `gh skill install` は、最新のリリースにある SKILL を入れます。
 `gh skill publish` は、jar のないリリースを先に作ってしまうので使いません。検査だけなら `gh skill publish --dry-run` でできます。
