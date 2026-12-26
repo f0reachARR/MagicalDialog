@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
-import { attempt } from '../components/notify'
-import { copy, paste, patchElement, redo, removeElement, select, selectedElement, undo, useEditor } from '../store/editor'
+import { copy, duplicate, paste, patchElement, redo, removeElement, select, selectedElement, undo, useEditor } from '../store/editor'
+import { runSaving } from '../features/toolbar/saving'
 import { save } from '../store/workspace'
 
+/** 矢印キーで選択を動かす部品。 */
+const ARROWS = 'input, [role=option]'
 const TYPING = 'input:not([type=checkbox]):not([type=radio]), textarea, [role=dialog]'
 
 /** @returns 処理したら true */
@@ -16,7 +18,7 @@ function handle(event: KeyboardEvent): boolean {
   const element = selectedElement(useEditor.getState())
   if (!element) return false
   if (mod && key === 'c') return copy(element), true
-  if (mod && key === 'd') return paste(element), true
+  if (mod && key === 'd') return duplicate(element), true
   if (key === 'delete' || key === 'backspace') return removeElement(element.id), true
   if (key === 'escape') return select(null), true
   if (key.startsWith('arrow') && !element.locked) {
@@ -38,10 +40,11 @@ export function useShortcuts() {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault()
-        void attempt(save, '保存しました')
+        runSaving(save, '保存しました')
         return
       }
-      if ((event.target as HTMLElement).closest(TYPING)) return
+      const target = event.target as HTMLElement
+      if (target.closest(TYPING) || (event.key.startsWith('Arrow') && target.closest(ARROWS))) return
       if (handle(event)) event.preventDefault()
     }
     window.addEventListener('keydown', onKey)

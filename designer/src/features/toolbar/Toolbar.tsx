@@ -1,10 +1,12 @@
-import { ActionIcon, Button, FileButton, Group, Select, Title, Tooltip } from '@mantine/core'
+import { ActionIcon, Button, Group, Select, Title, Tooltip } from '@mantine/core'
 import { IconArrowBackUp, IconArrowForwardUp } from '@tabler/icons-react'
+import { FilePicker } from '../../components/FilePicker'
 import { attempt } from '../../components/notify'
 import { PRESETS } from '../../model/presets'
 import { addElement, isDirty, redo, undo, useEditor } from '../../store/editor'
 import { refresh, save, setPlayer, showInGame, useWorkspace } from '../../store/workspace'
 import { importImage } from './assets'
+import { runSaving } from './saving'
 
 function AddButtons({ disabled }: { disabled: boolean }) {
   return (
@@ -14,13 +16,13 @@ function AddButtons({ disabled }: { disabled: boolean }) {
           {p.label}
         </Button>
       ))}
-      <FileButton accept="image/*" onChange={(file) => file && attempt(() => importImage(file))}>
+      <FilePicker accept="image/*" onPick={importImage}>
         {(props) => (
           <Button variant="default" disabled={disabled} {...props}>
             画像
           </Button>
         )}
-      </FileButton>
+      </FilePicker>
     </Button.Group>
   )
 }
@@ -61,11 +63,11 @@ function ServerButtons({ disabled }: { disabled: boolean }) {
       <Button
         variant="default"
         disabled={disabled || !player || busy}
-        onClick={() => attempt(showInGame, `${player} の画面に表示しました`)}
+        onClick={() => runSaving(showInGame, `${player} の画面に表示しました`)}
       >
         ゲームで見る
       </Button>
-      <Button disabled={disabled || !dirty} loading={busy} onClick={() => attempt(save, '保存しました')}>
+      <Button disabled={disabled || !dirty} loading={busy} onClick={() => runSaving(save, '保存しました')}>
         {dirty ? '保存' : '保存済み'}
       </Button>
     </Group>

@@ -8,6 +8,7 @@ import dev.f0reach.magicaldialog.config.PluginConfig;
 import dev.f0reach.magicaldialog.core.DialogLibrary;
 import dev.f0reach.magicaldialog.core.design.DesignValidator;
 import dev.f0reach.magicaldialog.core.design.InvalidDesignException;
+import dev.f0reach.magicaldialog.core.design.StaleDesignException;
 import dev.f0reach.magicaldialog.core.pack.CompiledDialog;
 import java.io.IOException;
 import java.util.Base64;
@@ -28,6 +29,7 @@ import java.util.Map;
  */
 final class ApiRoute implements Route {
     private static final String BEARER = "Bearer ";
+    private static final String VERSION = "Dialog-Version";
     private static final String PNG_PREFIX = "data:image/png;base64,";
 
     private final DialogLibrary library;
@@ -85,6 +87,7 @@ final class ApiRoute implements Route {
         final JsonObject meta = new JsonObject();
         meta.addProperty("consoleActions", config.consoleActions());
         meta.addProperty("hoverEffects", config.hoverEffects());
+        meta.addProperty("bedrock", config.bedrock());
         meta.add("players", names);
         Http.json(exchange, 200, meta);
     }
@@ -107,10 +110,17 @@ final class ApiRoute implements Route {
     private void dialog(final HttpExchange exchange, final String id)
         throws IOException, HttpError, InvalidDesignException {
         switch (exchange.getRequestMethod()) {
-            case "GET" -> Http.json(exchange, 200, library.store().readRaw(id));
+            case "GET" -> {
+                final DialogLibrary.Stored stored = library.read(id);
+                exchange.getResponseHeaders().set(VERSION, stored.version());
+                Http.json(exchange, 200, stored.raw());
+            }
             case "PUT" -> {
-                save(id, Http.body(exchange));
-                Http.ok(exchange);
+                final String expected = exchange.getRequestHeaders().getFirst(VERSION);
+                final JsonObject saved = new JsonObject();
+                saved.addProperty("version",
+                    save(id, Http.body(exchange), expected == null ? DialogLibrary.ANY_VERSION : expected));
+                Http.json(exchange, 200, saved);
             }
             case "DELETE" -> {
                 library.delete(id);
@@ -120,7 +130,8 @@ final class ApiRoute implements Route {
         }
     }
 
-    private void save(final String id, final JsonObject body) throws IOException, InvalidDesignException {
+    private String save(final String id, final JsonObject body, final String expected)
+        throws IOException, HttpError, InvalidDesignException {
         final JsonObject design = body.getAsJsonObject("design");
         final JsonObject baked = body.getAsJsonObject("baked");
         if (design == null || baked == null) {
@@ -134,7 +145,11 @@ final class ApiRoute implements Route {
             }
             layers.put(entry.getKey(), Base64.getDecoder().decode(url.substring(PNG_PREFIX.length())));
         }
-        library.save(id, design, layers);
+        try {
+            return library.save(id, design, layers, expected);
+        } catch (final StaleDesignException e) {
+            throw new HttpError(409, e.getMessage());
+        }
     }
 
     private void show(final HttpExchange exchange, final String id) throws IOException, HttpError {

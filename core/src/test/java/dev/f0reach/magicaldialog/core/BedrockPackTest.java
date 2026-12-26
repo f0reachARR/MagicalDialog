@@ -177,6 +177,35 @@ final class BedrockPackTest {
     }
 
     @Test
+    void textFormatIsRestartedAtEveryChange() throws IOException {
+        final Design design = new Design(1, "test", "", 200, 107, 1, true, List.of(
+            element("t", ElementType.LIVE, 0, 0, "<b>A</b><red>B</red><u><st>C</st></u> <b><i>D", null, null, null)),
+            List.of(), List.of(), 1, List.of());
+        assertEquals(List.of("§lA§r§cB§rC §l§oD"), build(design).forms().get("test").entries(context(true)));
+    }
+
+    @Test
+    void laterButtonsAreOnTopAndDescriptionsAboveAll() throws IOException {
+        final JsonObject screen = screen(json(files(build(design("t"))), "ui/magicaldialog.json"));
+        final int first = child(screen, "button0").get("layer").getAsInt();
+        final int second = child(screen, "button1").get("layer").getAsInt();
+        assertTrue(first < second);
+        assertTrue(first + 511 < child(screen, "selected2").get("layer").getAsInt());
+    }
+
+    @Test
+    void closeButtonIsAddedUnlessOneIsAlwaysVisible() throws IOException {
+        final Design.Action close = new Design.Action(ActionType.CLOSE, "", true);
+        final Design.Condition vip = new Design.Condition(ConditionType.PERMISSION, "vip", null);
+        for (final Design.Condition when : new Design.Condition[] {vip, null}) {
+            final Design design = new Design(1, "test", "", 200, 107, 1, true,
+                List.of(element("x", ElementType.BOX, 0, 0, "×", close, when, null)), List.of(), List.of(), 1, List.of());
+            assertEquals(when != null,
+                screen(json(files(build(design)), "ui/magicaldialog.json")).toString().contains("common.close_button"));
+        }
+    }
+
+    @Test
     void definitionsAvoidWhatTheClientRejects() throws IOException {
         final BedrockPack pack = build(design("t"));
         final Map<String, byte[]> files = files(pack);

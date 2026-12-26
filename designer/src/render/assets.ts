@@ -6,6 +6,14 @@ export const BUILTIN_FONTS = [
   { family: 'RocknRoll One', label: 'RocknRoll One' },
 ]
 
+/** 内蔵や取り込み済みの別のフォントと重ならない名前。同じファイルなら使い回す。 */
+export function fontName(base: string, url: string, fonts: Record<string, string>): string {
+  const taken = (name: string) => BUILTIN_FONTS.some((f) => f.family === name) || (name in fonts && fonts[name] !== url)
+  let name = base
+  for (let i = 2; taken(name); i++) name = `${base} (${i})`
+  return name
+}
+
 const images = new Map<string, Promise<HTMLImageElement>>()
 /** 読み込み済みの画像。描画は同期で行うため、間に合わなかったものは描かない。 */
 export const decoded = new Map<string, HTMLImageElement>()

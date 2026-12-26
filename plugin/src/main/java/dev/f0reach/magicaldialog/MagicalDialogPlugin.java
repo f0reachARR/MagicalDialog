@@ -36,10 +36,11 @@ public final class MagicalDialogPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        final PluginConfig config = PluginConfig.from(getConfig());
-        final boolean geyser = config.bedrock() && getServer().getPluginManager().isPluginEnabled("Geyser-Spigot");
+        final PluginConfig requested = PluginConfig.from(getConfig());
+        final PluginConfig config = requested.withBedrock(
+            requested.bedrock() && getServer().getPluginManager().isPluginEnabled("Geyser-Spigot"));
         final DialogLibrary library = new DialogLibrary(new DesignStore(getDataPath().resolve("dialogs")),
-            config.consoleActions(), config.hoverEffects(), geyser, getLogger());
+            config.consoleActions(), config.hoverEffects(), config.bedrock(), getLogger());
         final TokenStore tokens = new TokenStore(config.web().tokenLifetime());
         try {
             library.reload();
@@ -50,7 +51,7 @@ public final class MagicalDialogPlugin extends JavaPlugin {
             return;
         }
 
-        final BedrockScreen bedrock = geyser ? connectGeyser(library) : BedrockScreen.NONE;
+        final BedrockScreen bedrock = config.bedrock() ? connectGeyser(library) : BedrockScreen.NONE;
         final PublicAddress address = new PublicAddress(config.web().publicUrl(), web.port());
         final PackSender packs = new PackSender(this, library, address, config.pack(), bedrock::isBedrock);
         final PlayerContext.Factory contexts = PlayerContext.Factory.detect();

@@ -9,7 +9,10 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -17,6 +20,7 @@ import java.util.stream.Stream;
 /** {@code dialogs/<id>/design.json} と {@code dialogs/<id>/baked/<layer>.png} の読み書き。 */
 public final class DesignStore {
     private static final Gson GSON = new Gson();
+    private static final String OLD = ".old-";
     private final Path root;
 
     public DesignStore(final Path root) {
@@ -48,6 +52,38 @@ public final class DesignStore {
         }
     }
 
+    /** 入れ替えの途中で止まった書き込みの後始末。書き込みと同時に呼ばないこと。 */
+    public void recover() throws IOException {
+        if (!Files.isDirectory(root)) {
+            return;
+        }
+        final List<Path> leftovers;
+        try (Stream<Path> dirs = Files.list(root)) {
+            leftovers = dirs.filter(d -> d.getFileName().toString().matches("\\.(old|tmp)-.*")).toList();
+        }
+        for (final Path leftover : leftovers) {
+            final String name = leftover.getFileName().toString();
+            if (name.startsWith(OLD) && !Files.exists(root.resolve(name.substring(OLD.length())))) {
+                Files.move(leftover, root.resolve(name.substring(OLD.length())), StandardCopyOption.ATOMIC_MOVE);
+            } else {
+                deleteTree(leftover);
+            }
+        }
+    }
+
+    /** 保存内容を見分ける値。保存されていなければ空文字列。 */
+    public String version(final String id) throws IOException {
+        final Path file = dir(id).resolve("design.json");
+        if (!Files.exists(file)) {
+            return "";
+        }
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(Files.readAllBytes(file)));
+        } catch (final NoSuchAlgorithmException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     public JsonObject readRaw(final String id) throws IOException {
         return GSON.fromJson(Files.readString(dir(id).resolve("design.json")), JsonObject.class);
     }
@@ -65,7 +101,7 @@ public final class DesignStore {
         Files.createDirectories(root);
         final Path temp = Files.createTempDirectory(root, ".tmp-");
         final Path target = dir(id);
-        final Path old = root.resolve(".old-" + id);
+        final Path old = root.resolve(OLD + id);
         try {
             Files.writeString(temp.resolve("design.json"), GSON.toJson(raw), StandardCharsets.UTF_8);
             final Path baked = Files.createDirectory(temp.resolve("baked"));

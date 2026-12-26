@@ -115,5 +115,7 @@ export interface DialogSummary {
 export interface Meta {
   consoleActions: boolean
   hoverEffects: boolean
+  /** 統合版の人にも画面を出すか */
+  bedrock: boolean
   players: string[]
 }

@@ -17,7 +17,7 @@ interface WorkspaceState {
 /** サーバーにあるダイアログの一覧と、サーバーとのやり取り。失敗は例外で伝える。 */
 export const useWorkspace = create<WorkspaceState>()(() => ({
   dialogs: [],
-  meta: { consoleActions: false, hoverEffects: true, players: [] },
+  meta: { consoleActions: false, hoverEffects: true, bedrock: false, players: [] },
   player: null,
   busy: false,
 }))
@@ -35,17 +35,27 @@ export async function refresh() {
   }))
 }
 
+/** 編集を始めたときにサーバーにあった版。別の画面での変更を、知らずに上書きしないために送る。 */
+const versions = new Map<string, string>()
+
+/** 次の保存では、別の画面での変更を上書きする。 */
+export function allowOverwrite() {
+  const { design } = useEditor.getState()
+  if (design) versions.set(design.id, '*')
+}
+
 /** 最後に始めた読み込み。後から始めたものや新規作成があれば、古い結果は捨てる。 */
 let opening = 0
 
 export async function open(id: string) {
   const ticket = ++opening
   const before = useEditor.getState().design
-  const loaded = await api.load(id)
+  const { design: loaded, version } = await api.load(id)
   if (ticket !== opening) return
   if (useEditor.getState().design !== before) {
     throw new Error(`${id} の読み込み中に編集されたため、切り替えを中止しました`)
   }
+  versions.set(id, version)
   load({ ...emptyDesign(id), ...loaded, id }, true)
 }
 
@@ -70,6 +80,7 @@ export function createDialog(id: string, source: Source) {
     empty: () => emptyDesign(id),
     copy: () => (design ? { ...design, id } : emptyDesign(id)),
   }
+  versions.delete(id)
   load(make[source](), false)
 }
 
@@ -95,8 +106,19 @@ export async function save(): Promise<void> {
 
 async function write(design: Design) {
   const result = await bake(design)
-  await api.save(result.design, result.baked)
+  try {
+    const { version } = await api.save(result.design, result.baked, versions.get(design.id) ?? '')
+    versions.set(design.id, version)
+  } catch (error) {
+    throw error instanceof Error ? withNames(error, design) : error
+  }
   markSaved(design)
+}
+
+/** サーバーは要素を ID で示すので、画面に出ている名前に直す。 */
+function withNames(error: Error, design: Design): Error {
+  for (const e of design.elements) error.message = error.message.replace(`: ${e.id}`, `: 「${e.name || e.type}」`)
+  return error
 }
 
 /** 必要なら保存してから、選んだプレイヤーの画面に表示する。 */

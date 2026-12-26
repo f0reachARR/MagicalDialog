@@ -8,6 +8,7 @@ import dev.f0reach.magicaldialog.dialog.BedrockScreen;
 import dev.f0reach.magicaldialog.dialog.Session;
 import dev.f0reach.magicaldialog.placeholder.PlayerContext;
 import java.io.IOException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.logging.Level;
@@ -36,7 +37,22 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
         this.plugin = plugin;
         this.library = library;
         this.directory = plugin.getDataPath().resolve("bedrock-pack");
+        deleteOldPacks();
         GeyserApi.api().eventBus().subscribe(this, SessionLoadResourcePacksEvent.class, this::onLoadPacks);
+    }
+
+    /** 起動した時点では、前回までのファイルをダウンロードしている人はいない。 */
+    private void deleteOldPacks() {
+        if (!Files.isDirectory(directory)) {
+            return;
+        }
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, "*.mcpack")) {
+            for (final Path file : files) {
+                Files.delete(file);
+            }
+        } catch (final IOException e) {
+            plugin.getLogger().log(Level.WARNING, "統合版用の古いリソースパックを消せません", e);
+        }
     }
 
     /** 統合版では接続時にしかパックを送れない。以降に変わったダイアログは、入り直すまで標準の見た目になる。 */

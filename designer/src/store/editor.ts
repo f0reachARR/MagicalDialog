@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { normalize } from '../model/geometry'
 import { newId } from '../model/presets'
 import type { Design, DesignElement } from '../model/types'
+import { fontName } from '../render/assets'
 
 const HISTORY = 100
 /** 同じ項目の変更がこの間隔で続くうちは、取り消しの 1 手にまとめる。 */
@@ -22,7 +23,8 @@ export const useEditor = create<EditorState>()(() => ({
 
 const { getState: get, setState: set } = useEditor
 let last = { key: '', time: 0 }
-let clipboard: DesignElement | null = null
+/** 別のダイアログにも貼れるよう、画像とフォントの中身も持つ。 */
+let clipboard: { element: DesignElement; image?: string; font?: string } | null = null
 
 export const isDirty = (s: EditorState) => s.design !== s.saved
 export const selectedElement = (s: EditorState) => s.design?.elements.find((e) => e.id === s.selected)
@@ -73,8 +75,8 @@ export const patchDesign = (patch: Partial<Design>, key: string) => update((d) =
 export const patchElement = (id: string, patch: Partial<DesignElement>, key: string) =>
   update((d) => ({ ...d, elements: d.elements.map((e) => (e.id === id ? { ...e, ...patch } : e)) }), key)
 
-export function addElement(e: DesignElement, rest: Partial<Pick<Design, 'images'>> = {}) {
-  update((d) => ({ ...d, elements: [...d.elements, normalize(e)], images: { ...d.images, ...rest.images } }))
+export function addElement(e: DesignElement, rest: Partial<Pick<Design, 'images' | 'fonts'>> = {}) {
+  update((d) => ({ ...d, elements: [...d.elements, normalize(e)], images: { ...d.images, ...rest.images }, fonts: { ...d.fonts, ...rest.fonts } }))
   select(e.id)
 }
 
@@ -95,14 +97,29 @@ export const reorder = (id: string, delta: number) =>
     return { ...d, elements }
   })
 
-export const copy = (e: DesignElement) => {
-  clipboard = e
+export function copy(element: DesignElement) {
+  const { design } = get()
+  clipboard = { element, image: design?.images[element.src ?? ''], font: design?.fonts[element.font ?? ''] }
 }
 
-export function paste(source = clipboard) {
-  if (!source) return
+export function paste() {
   const { design } = get()
-  // 別のダイアログに貼り付けた場合、ホバー元が存在しないことがある
-  const hoverOf = design?.elements.some((e) => e.id === source.hoverOf) ? source.hoverOf : undefined
-  addElement({ ...source, hoverOf, id: newId(), x: source.x + 6, y: source.y + 6, locked: false })
+  if (!clipboard || !design) return
+  const { element, image, font } = clipboard
+  // 貼り付け先に、同じ名前で中身の違うフォントがあるかもしれない
+  const name = font && element.font ? fontName(element.font, font, design.fonts) : element.font
+  addElement(
+    {
+      ...element,
+      // 別のダイアログに貼り付けた場合、ホバー元が存在しないことがある
+      hoverOf: design.elements.some((e) => e.id === element.hoverOf) ? element.hoverOf : undefined,
+      font: name, id: newId(), x: element.x + 6, y: element.y + 6, locked: false,
+    },
+    { images: image && element.src ? { [element.src]: image } : {}, fonts: font && name ? { [name]: font } : {} },
+  )
+}
+
+export function duplicate(element: DesignElement) {
+  copy(element)
+  paste()
 }

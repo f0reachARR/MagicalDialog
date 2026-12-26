@@ -7,6 +7,7 @@ import dev.f0reach.magicaldialog.core.design.Design;
 import dev.f0reach.magicaldialog.core.design.DesignStore;
 import dev.f0reach.magicaldialog.core.design.DesignValidator;
 import dev.f0reach.magicaldialog.core.design.InvalidDesignException;
+import dev.f0reach.magicaldialog.core.design.StaleDesignException;
 import dev.f0reach.magicaldialog.core.pack.CompiledDialog;
 import dev.f0reach.magicaldialog.core.pack.PackBuilder;
 import java.io.IOException;
@@ -22,6 +23,13 @@ import java.util.logging.Logger;
 public final class DialogLibrary {
     public record Snapshot(Map<String, CompiledDialog> dialogs, byte[] pack, String hash, BedrockPack bedrock) {
     }
+
+    /** @param version 保存するときに、他の人の変更を上書きしないか確かめるための値 */
+    public record Stored(JsonObject raw, String version) {
+    }
+
+    /** 保存されている内容にかかわらず上書きする。 */
+    public static final String ANY_VERSION = "*";
 
     private final DesignStore store;
     private final boolean allowConsole;
@@ -62,7 +70,12 @@ public final class DialogLibrary {
         return store;
     }
 
+    public synchronized Stored read(final String id) throws IOException {
+        return new Stored(store.readRaw(id), store.version(id));
+    }
+
     public synchronized void reload() throws IOException {
+        store.recover();
         final PackBuilder pack = new PackBuilder(hoverEffects);
         final BedrockPackBuilder bedrockPack = new BedrockPackBuilder();
         final Map<String, CompiledDialog> dialogs = new TreeMap<>();
@@ -88,8 +101,13 @@ public final class DialogLibrary {
         snapshot = next;
     }
 
-    public synchronized void save(final String id, final JsonObject raw, final Map<String, byte[]> layers)
-        throws IOException, InvalidDesignException {
+    /**
+     * @param expected 編集を始めたときの version。新規なら空文字列
+     * @return 保存後の version
+     */
+    public synchronized String save(
+        final String id, final JsonObject raw, final Map<String, byte[]> layers, final String expected
+    ) throws IOException, InvalidDesignException, StaleDesignException {
         final Design design = DesignStore.parse(raw);
         DesignValidator.validate(design, allowConsole);
         if (!id.equals(design.id())) {
@@ -103,10 +121,14 @@ public final class DialogLibrary {
         if (layers.size() != design.layers().size()) {
             throw new InvalidDesignException("余分なレイヤー画像があります");
         }
+        if (!expected.equals(ANY_VERSION) && !expected.equals(store.version(id))) {
+            throw new StaleDesignException();
+        }
         // 変換に失敗するデザインで保存済みの内容を上書きしない
         new PackBuilder(hoverEffects).add(design, layers::get);
         store.write(id, raw, layers);
         reload();
+        return store.version(id);
     }
 
     public synchronized void delete(final String id) throws IOException {

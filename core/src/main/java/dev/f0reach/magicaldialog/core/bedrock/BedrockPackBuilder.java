@@ -26,16 +26,16 @@ import java.util.stream.Collectors;
  */
 public final class BedrockPackBuilder {
     /** 生成する定義を変えたら上げる。目印が変わり、古いパックの相手に新しい番号を送らずに済む。 */
-    private static final int REVISION = 1;
+    private static final int REVISION = 2;
     private static final String UI = "magicaldialog";
     private static final String COLLECTION = "form_buttons";
     private static final UUID PACK_ID = id("bedrock-pack");
     private static final UUID MODULE_ID = id("bedrock-module");
 
-    // 画像は最大 256 枚なので、その上に文字、ボタン、説明の順で重ねる
+    // 画像は最大 256 枚なので、その上に文字、ボタン（最大 512 個）、説明の順で重ねる
     private static final int TEXT_LAYER = 300;
     private static final int BUTTON_LAYER = 310;
-    private static final int DESCRIPTION_LAYER = 320;
+    private static final int DESCRIPTION_LAYER = 900;
 
     private final ResourcePack pack = new ResourcePack();
     private final JsonObject screens = new JsonObject();
@@ -180,10 +180,12 @@ public final class BedrockPackBuilder {
         }
         for (int i = 0; i < form.buttons().size(); i++) {
             final Design.Element element = form.buttons().get(i);
-            controls.add(named("button" + i, entry(form, element, i, BUTTON_LAYER, button(form, element, textures))));
+            // 重なったときは、Java 版と同じく後に置いた要素を優先する
+            controls.add(named("button" + i, entry(form, element, i, BUTTON_LAYER + i, button(form, element, textures))));
         }
-        if (design.elements().stream().noneMatch(e -> e.action() != null && e.action().type() == ActionType.CLOSE)) {
-            // 閉じるボタンのない画面でも、タッチ操作で閉じられるようにする
+        if (form.buttons().stream().noneMatch(
+            e -> e.hasAction() && e.action().type() == ActionType.CLOSE && e.when() == null)) {
+            // いつも出ている閉じるボタンがない画面でも、タッチ操作で閉じられるようにする
             final JsonObject close = new JsonObject();
             close.addProperty("layer", DESCRIPTION_LAYER + 300);
             controls.add(named("close@common.close_button", close));

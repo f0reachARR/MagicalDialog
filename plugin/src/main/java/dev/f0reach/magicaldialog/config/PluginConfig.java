@@ -13,6 +13,10 @@ public record PluginConfig(Web web, Pack pack, boolean consoleActions, boolean h
     public record Pack(boolean sendOnJoin, boolean required, Component prompt) {
     }
 
+    public PluginConfig withBedrock(final boolean enabled) {
+        return new PluginConfig(web, pack, consoleActions, hoverEffects, enabled);
+    }
+
     public static PluginConfig from(final ConfigurationSection config) {
         return new PluginConfig(
             new Web(

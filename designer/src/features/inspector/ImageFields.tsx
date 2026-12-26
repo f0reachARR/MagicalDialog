@@ -1,15 +1,15 @@
-import { Button, FileButton } from '@mantine/core'
+import { Button } from '@mantine/core'
 import { CheckField, SelectField } from '../../components/fields'
-import { attempt } from '../../components/notify'
+import { FilePicker } from '../../components/FilePicker'
 import { Section } from '../../components/Section'
 import { importImage } from '../toolbar/assets'
 import type { FieldProps } from './shared'
 
 export const ImageFields = ({ element: e, set }: FieldProps) => (
   <Section title="画像">
-    <FileButton accept="image/*" onChange={(file) => file && attempt(() => importImage(file, e.id))}>
+    <FilePicker accept="image/*" onPick={(file) => importImage(file, e.id)}>
       {(props) => <Button variant="default" {...props}>画像を差し替える</Button>}
-    </FileButton>
+    </FilePicker>
     <SelectField
       label="収め方"
       value={e.fit ?? 'contain'}

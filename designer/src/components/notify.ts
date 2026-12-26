@@ -10,11 +10,14 @@ export const notifyError = (error: unknown) =>
     autoClose: 8000,
   })
 
-/** 失敗を通知に変える。イベントハンドラーから非同期処理を呼ぶときに使う。 */
+/**
+ * 失敗を通知に変える。イベントハンドラーから非同期処理を呼ぶときに使う。
+ * task が false を返したら、完了とはみなさない。
+ */
 export async function attempt(task: () => Promise<unknown>, done?: string) {
   try {
-    await task()
-    if (done) notifyDone(done)
+    const result = await task()
+    if (done && result !== false) notifyDone(done)
   } catch (error) {
     notifyError(error)
   }

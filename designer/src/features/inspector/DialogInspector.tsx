@@ -5,11 +5,13 @@ import { snapHeight, snapWidth } from '../../model/geometry'
 import { newButton, newInput } from '../../model/presets'
 import type { Design } from '../../model/types'
 import { patchDesign } from '../../store/editor'
+import { useWorkspace } from '../../store/workspace'
 import { ActionEditor } from './ActionEditor'
 import { InputFields } from './InputFields'
 import { ItemList } from './ItemList'
 
 export function DialogInspector({ design: d }: { design: Design }) {
+  const bedrock = useWorkspace((s) => s.meta.bedrock)
   return (
     <>
       <Section title="ダイアログ">
@@ -30,6 +32,9 @@ export function DialogInspector({ design: d }: { design: Design }) {
       </Section>
 
       <Section title="標準の入力欄">
+        {bedrock && (d.inputs.length > 0 || d.buttons.length > 0) && (
+          <Hint warn>標準の入力欄かボタンを使うと、統合版の人には絵や動的テキストが出ず、入力欄とボタンだけになります。</Hint>
+        )}
         <Hint>キャンバスの下に並びます。値は標準ボタンからだけ送信でき、コマンド内で {'{input:キー}'} として使えます。</Hint>
         <ItemList
           items={d.inputs}

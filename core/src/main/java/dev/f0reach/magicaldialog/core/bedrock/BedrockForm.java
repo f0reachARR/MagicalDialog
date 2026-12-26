@@ -7,10 +7,6 @@ import dev.f0reach.magicaldialog.core.text.Template;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextColor;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
 /**
  * 統合版のフォームで送る内容。パック側の定義と番号を共有する。
@@ -30,9 +26,6 @@ public record BedrockForm(
     List<Design.Element> live,
     List<Design.Element> conditional
 ) {
-    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
-    private static final String RESET = "§r";
-
     static String marker(final int hash) {
         return "§m§d" + codes(HexFormat.of().toHexDigits(hash));
     }
@@ -64,7 +57,7 @@ public record BedrockForm(
                 out.append(selected(i));
             }
         }
-        return out.append(RESET).append(design.title().isBlank() ? design.id() : design.title()).toString();
+        return out.append(BedrockText.RESET).append(design.title().isBlank() ? design.id() : design.title()).toString();
     }
 
     /**
@@ -78,17 +71,10 @@ public record BedrockForm(
         }
         for (final Design.Element element : live) {
             out.add(Conditions.test(element.when(), context)
-                ? LEGACY.serialize(named(Template.render(element.text() == null ? "" : element.text(), context)))
+                ? BedrockText.of(Template.render(element.text() == null ? "" : element.text(), context))
                 : "");
         }
         return out;
-    }
-
-    /** 統合版の書式コードは決まった色しか表せないので、近い色に置き換える。 */
-    private static Component named(final Component component) {
-        final TextColor color = component.color();
-        return component.color(color == null ? null : NamedTextColor.nearestTo(color))
-            .children(component.children().stream().map(BedrockForm::named).toList());
     }
 
     private static String label(final Design.Element element) {

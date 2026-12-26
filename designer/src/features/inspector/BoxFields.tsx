@@ -1,8 +1,8 @@
-import { Button, FileButton, SimpleGrid, Textarea } from '@mantine/core'
+import { Button, SimpleGrid, Textarea } from '@mantine/core'
 import {
   CheckField, ColorField, NumberField, OptionalColorField, SegmentField, SelectField,
 } from '../../components/fields'
-import { attempt } from '../../components/notify'
+import { FilePicker } from '../../components/FilePicker'
 import { Section } from '../../components/Section'
 import type { Design } from '../../model/types'
 import { BUILTIN_FONTS } from '../../render/assets'
@@ -22,9 +22,9 @@ export function BoxFields({ design, element: e, set }: FieldProps & { design: De
       <Section title="文字">
         <Textarea label="内容" autosize minRows={2} value={e.text ?? ''} onChange={(ev) => set('text')(ev.currentTarget.value)} />
         <SelectField label="フォント" value={e.font ?? fonts[0][0]} options={fonts} onChange={set('font')} />
-        <FileButton accept=".ttf,.otf,.woff,.woff2" onChange={(file) => file && attempt(() => importFont(file, e.id))}>
+        <FilePicker accept=".ttf,.otf,.woff,.woff2" onPick={(file) => importFont(file, e.id)}>
           {(props) => <Button variant="subtle" {...props}>フォントファイルを追加</Button>}
-        </FileButton>
+        </FilePicker>
         <SegmentField label="揃え" value={e.align ?? 'center'} options={ALIGN} onChange={set('align')} />
         <SegmentField
           label="縦位置"

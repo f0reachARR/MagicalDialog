@@ -35,7 +35,7 @@ public final class DesignValidator {
             check(e.color() == null || !e.isLive() || COLOR.matcher(e.color()).matches(), "色が不正です: " + e.id());
             template(e.isLive() ? e.text() : null, e.id());
             template(e.tooltip(), e.id());
-            action(e.action(), allowConsole);
+            action(e.action(), allowConsole, e.id());
             if (e.when() != null) {
                 check(e.when().type() != null, "表示条件が不正です: " + e.id());
             }
@@ -82,7 +82,7 @@ public final class DesignValidator {
             check(b != null && b.width() <= 1024, "ボタンの幅は 1024 以下です");
             template(b.label(), b.label());
             template(b.tooltip(), b.label());
-            action(b.action(), allowConsole);
+            action(b.action(), allowConsole, "標準ボタン「" + b.label() + "」");
         }
     }
 
@@ -99,19 +99,21 @@ public final class DesignValidator {
         }
     }
 
-    private static void action(final Design.Action a, final boolean allowConsole) throws InvalidDesignException {
+    private static void action(
+        final Design.Action a, final boolean allowConsole, final String where
+    ) throws InvalidDesignException {
         if (a == null) {
             return;
         }
-        check(a.type() != null, "アクションの種類が不正です");
-        check(!a.type().needsValue() || a.value() != null && !a.value().isBlank(), "アクションの値が空です");
-        check(a.type() != ActionType.OPEN || ID.matcher(a.value()).matches(), "開く先の ID が不正です: " + a.value());
+        check(a.type() != null, "動作の種類が不正です: " + where);
+        check(!a.type().needsValue() || a.value() != null && !a.value().isBlank(), "動作の内容が空です: " + where);
+        check(a.type() != ActionType.OPEN || ID.matcher(a.value()).matches(), "開く先の ID が不正です: " + where);
         check(a.type() != ActionType.URL || a.value().startsWith("https://") || a.value().startsWith("http://"),
-            "URL は http(s) のみです");
+            "URL は http(s) のみです: " + where);
         check(a.type() != ActionType.URL || Template.url(a.value(), token -> "x") != null,
-            "URL の形が正しくありません: " + a.value());
+            "URL の形が正しくありません: " + where);
         check(allowConsole || a.type() != ActionType.CONSOLE,
-            "コンソール実行は無効です（config.yml の console-actions）");
+            "コンソール実行は無効です（config.yml の console-actions）: " + where);
     }
 
     private static void check(final boolean ok, final String message) throws InvalidDesignException {
