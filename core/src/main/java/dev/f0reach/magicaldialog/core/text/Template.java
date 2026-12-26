@@ -1,5 +1,9 @@
 package dev.f0reach.magicaldialog.core.text;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.UnaryOperator;
@@ -17,6 +21,7 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
  */
 public final class Template {
     private static final Pattern TOKEN = Pattern.compile("\\{[a-zA-Z_]+(?::[^{}]+)?}|%[^%\\s]+%");
+    private static final Pattern BAD_PERCENT = Pattern.compile("%(?![0-9a-fA-F]{2})");
     private static final MiniMessage MINI = MiniMessage.miniMessage();
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
 
@@ -47,5 +52,24 @@ public final class Template {
             final String value = resolver.apply(match.group());
             return Matcher.quoteReplacement(value == null ? match.group() : value);
         });
+    }
+
+    /**
+     * 値に空白などが入っても開けるように整えた URL。
+     *
+     * @return URL として成り立たなければ null
+     */
+    public static String url(final String template, final UnaryOperator<String> resolver) {
+        final StringBuilder out = new StringBuilder();
+        BAD_PERCENT.matcher(plain(template, resolver)).replaceAll("%25").codePoints().forEach(c -> {
+            final String s = Character.toString(c);
+            final boolean illegal = Character.isISOControl(c) || Character.isSpaceChar(c) || "\"<>\\^`{|}".contains(s);
+            out.append(illegal ? URLEncoder.encode(s, StandardCharsets.UTF_8).replace("+", "%20") : s);
+        });
+        try {
+            return new URI(out.toString()).toString();
+        } catch (final URISyntaxException e) {
+            return null;
+        }
     }
 }

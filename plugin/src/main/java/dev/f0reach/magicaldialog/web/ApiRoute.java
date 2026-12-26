@@ -68,7 +68,7 @@ final class ApiRoute implements Route {
     private void authenticate(final HttpExchange exchange) throws HttpError {
         final String header = exchange.getRequestHeaders().getFirst("Authorization");
         if (header == null || !header.startsWith(BEARER) || !tokens.isValid(header.substring(BEARER.length()))) {
-            throw new HttpError(401, "リンクの有効期限が切れています。/magicaldialog editor で発行し直してください");
+            throw new HttpError(401, "リンクの有効期限が切れています。/magicaldialog editor で発行し直したリンクを開いてから、もう一度試してください（編集中の内容は残ります）");
         }
     }
 

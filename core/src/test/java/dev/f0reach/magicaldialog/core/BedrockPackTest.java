@@ -130,6 +130,8 @@ final class BedrockPackTest {
         final BedrockForm form = pack.forms().get("test");
         final JsonObject screen = screen(json(files(pack), "ui/magicaldialog.json"));
         assertEquals(List.of("A", "B", "§6Steve§r さん"), form.entries(context(true)));
+        // 権限のない人には、番号を保ったまま中身を送らない
+        assertEquals(List.of("A", "", "§6Steve§r さん"), form.entries(context(false)));
         assertEquals(0, child(child(screen, "button0"), "cell").get("collection_index").getAsInt());
         assertEquals(1, child(child(screen, "button1"), "cell").get("collection_index").getAsInt());
         assertEquals(2, child(child(screen, "text0"), "cell").get("collection_index").getAsInt());

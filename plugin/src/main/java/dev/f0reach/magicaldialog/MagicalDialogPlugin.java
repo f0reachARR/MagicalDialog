@@ -50,8 +50,7 @@ public final class MagicalDialogPlugin extends JavaPlugin {
             return;
         }
 
-        // Geyser が無いときは、その API を参照するクラスを読み込まない
-        final BedrockScreen bedrock = geyser ? new GeyserScreen(this, library) : BedrockScreen.NONE;
+        final BedrockScreen bedrock = geyser ? connectGeyser(library) : BedrockScreen.NONE;
         final PublicAddress address = new PublicAddress(config.web().publicUrl(), web.port());
         final PackSender packs = new PackSender(this, library, address, config.pack(), bedrock::isBedrock);
         final PlayerContext.Factory contexts = PlayerContext.Factory.detect();
@@ -60,13 +59,24 @@ public final class MagicalDialogPlugin extends JavaPlugin {
         final ActionExecutor actions = new ActionExecutor(this, service, config.consoleActions());
         getServer().getPluginManager().registerEvents(packs, this);
         final DialogListener listener = new DialogListener(this, service, actions, contexts);
-        bedrock.onClick(listener::click);
+        bedrock.onClick(listener);
         getServer().getPluginManager().registerEvents(listener, this);
         final DialogCommand command = new DialogCommand(this, library, service, address, tokens);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
             event.registrar().register(command.node(), "MagicalDialog", List.of("mdialog")));
         web.start();
         getLogger().info(library.snapshot().dialogs().size() + " 個のダイアログを読み込みました。HTTP ポート: " + web.port());
+    }
+
+    /** Geyser が無いときは、その API を参照するクラスを読み込まないよう、呼ばないこと。 */
+    private BedrockScreen connectGeyser(final DialogLibrary library) {
+        try {
+            return new GeyserScreen(this, library);
+        } catch (final RuntimeException | LinkageError e) {
+            // Geyser の更新で API が変わっても、Java 版の表示まで止めない
+            getLogger().log(Level.WARNING, "この版の Geyser とは連携できないため、統合版の専用画面を無効にします", e);
+            return BedrockScreen.NONE;
+        }
     }
 
     @Override

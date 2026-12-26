@@ -1,5 +1,6 @@
 package dev.f0reach.magicaldialog.core.design;
 
+import dev.f0reach.magicaldialog.core.text.Template;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -32,6 +33,8 @@ public final class DesignValidator {
             check(e.w() > 0 && e.h() > 0 && e.w() <= 2048 && e.h() <= 2048, "要素の大きさが不正です: " + e.id());
             check(Math.abs((long) e.x()) <= 4096 && Math.abs((long) e.y()) <= 4096, "要素の位置が不正です: " + e.id());
             check(e.color() == null || !e.isLive() || COLOR.matcher(e.color()).matches(), "色が不正です: " + e.id());
+            template(e.isLive() ? e.text() : null, e.id());
+            template(e.tooltip(), e.id());
             action(e.action(), allowConsole);
             if (e.when() != null) {
                 check(e.when().type() != null, "表示条件が不正です: " + e.id());
@@ -58,6 +61,7 @@ public final class DesignValidator {
             check(i != null && i.key() != null && INPUT_KEY.matcher(i.key()).matches(), "入力欄のキーは英字で始まる英数字です");
             check(inputKeys.add(i.key()), "入力欄のキーが重複しています: " + i.key());
             check(i.type() != null, "入力欄の種類が不正です");
+            template(i.label(), i.key());
             check(i.width() <= 1024, "入力欄の幅は 1024 以下です");
             switch (i.type()) {
                 case OPTION -> {
@@ -76,7 +80,22 @@ public final class DesignValidator {
         }
         for (final Design.Button b : d.buttons()) {
             check(b != null && b.width() <= 1024, "ボタンの幅は 1024 以下です");
+            template(b.label(), b.label());
+            template(b.tooltip(), b.label());
             action(b.action(), allowConsole);
+        }
+    }
+
+    /** 開くときに初めて失敗しないよう、値を埋めない状態で一度変換してみる。 */
+    private static void template(final String text, final String where) throws InvalidDesignException {
+        if (text == null) {
+            return;
+        }
+        check(text.indexOf('§') < 0, "§ は使えません。色は <green> のように書いてください: " + where);
+        try {
+            Template.render(text, token -> null);
+        } catch (final RuntimeException e) {
+            throw new InvalidDesignException("文字の書式が不正です: " + where + "（" + e.getMessage() + "）");
         }
     }
 
@@ -89,6 +108,8 @@ public final class DesignValidator {
         check(a.type() != ActionType.OPEN || ID.matcher(a.value()).matches(), "開く先の ID が不正です: " + a.value());
         check(a.type() != ActionType.URL || a.value().startsWith("https://") || a.value().startsWith("http://"),
             "URL は http(s) のみです");
+        check(a.type() != ActionType.URL || Template.url(a.value(), token -> "x") != null,
+            "URL の形が正しくありません: " + a.value());
         check(allowConsole || a.type() != ActionType.CONSOLE,
             "コンソール実行は無効です（config.yml の console-actions）");
     }

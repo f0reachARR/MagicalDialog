@@ -66,7 +66,10 @@ public final class DialogFactory {
         }
         return switch (action.type()) {
             case NONE -> null;
-            case URL -> ClickEvent.openUrl(Template.plain(action.value(), context));
+            case URL -> {
+                final String url = Template.url(action.value(), context);
+                yield url == null ? null : ClickEvent.openUrl(url);
+            }
             case COPY -> ClickEvent.copyToClipboard(Template.plain(action.value(), context));
             case COMMAND, CONSOLE, OPEN, CLOSE, EVENT -> ClickEvent.custom(ClickPayload.ID, payload.toNbt());
         };
@@ -80,7 +83,8 @@ public final class DialogFactory {
         if (action == null || action.type() == ActionType.NONE) {
             dialogAction = null;
         } else if (action.type().isClientSide()) {
-            dialogAction = DialogAction.staticAction(click(action, payload, context));
+            final ClickEvent<?> click = click(action, payload, context);
+            dialogAction = click == null ? null : DialogAction.staticAction(click);
         } else {
             // 入力値を一緒に送れるのは customClick だけ
             dialogAction = DialogAction.customClick(ClickPayload.ID, payload.toNbt());

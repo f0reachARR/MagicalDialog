@@ -1,5 +1,6 @@
 package dev.f0reach.magicaldialog.dialog;
 
+import dev.f0reach.magicaldialog.core.bedrock.BedrockForm;
 import dev.f0reach.magicaldialog.placeholder.PlayerContext;
 import org.bukkit.entity.Player;
 
@@ -12,32 +13,30 @@ public interface BedrockScreen {
         }
 
         @Override
-        public boolean supports(final String dialog) {
-            return false;
-        }
-
-        @Override
-        public void show(final Player player, final Session session, final PlayerContext context) {
+        public void show(
+            final Player player, final Session session, final BedrockForm form, final PlayerContext context
+        ) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void onClick(final ClickHandler handler) {
+        public void onClick(final Clicks clicks) {
         }
     };
 
-    /** 要素が押されたとき、プレイヤーのスレッドで呼ばれる。 */
-    @FunctionalInterface
-    interface ClickHandler {
+    /** 要素が押されたときの処理。プレイヤーのスレッドで呼ばれる。 */
+    interface Clicks {
+        /** 最後に表示した画面か。 */
+        boolean isCurrent(Player player, Session session);
+
+        /** 表示条件を確かめたうえで、要素のアクションを実行する。 */
         void click(Player player, Session session, String element);
     }
 
     boolean isBedrock(Player player);
 
-    /** 専用の画面を持つダイアログか。false のものは、入力欄とボタンだけを Geyser に変換してもらう。 */
-    boolean supports(String dialog);
+    /** @param form session のダイアログと同じ版のもの */
+    void show(Player player, Session session, BedrockForm form, PlayerContext context);
 
-    void show(Player player, Session session, PlayerContext context);
-
-    void onClick(ClickHandler handler);
+    void onClick(Clicks clicks);
 }

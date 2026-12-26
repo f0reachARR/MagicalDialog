@@ -41,9 +41,8 @@ public final class PackSender implements Listener {
         this.bedrock = bedrock;
     }
 
-    /** 最新のパックが適用された状態で then を実行する。結果はプレイヤーのスレッドで返す。 */
-    public void ensure(final Player player, final Runnable then, final Runnable failed) {
-        final String hash = library.snapshot().hash();
+    /** 指定した版のパックが適用された状態で then を実行する。結果はプレイヤーのスレッドで返す。 */
+    public void ensure(final Player player, final String hash, final Runnable then, final Runnable failed) {
         if (hash.equals(applied.get(player.getUniqueId()))) {
             then.run();
             return;
@@ -74,9 +73,10 @@ public final class PackSender implements Listener {
 
     @EventHandler
     public void onJoin(final PlayerJoinEvent event) {
-        if (config.sendOnJoin() && !library.snapshot().dialogs().isEmpty()
+        final DialogLibrary.Snapshot snapshot = library.snapshot();
+        if (config.sendOnJoin() && !snapshot.dialogs().isEmpty()
             && !bedrock.test(event.getPlayer())) {
-            ensure(event.getPlayer(), () -> { }, () -> { });
+            ensure(event.getPlayer(), snapshot.hash(), () -> { }, () -> { });
         }
     }
 

@@ -4,7 +4,6 @@ import dev.f0reach.magicaldialog.core.DialogLibrary;
 import dev.f0reach.magicaldialog.core.bedrock.BedrockForm;
 import dev.f0reach.magicaldialog.core.bedrock.BedrockPack;
 import dev.f0reach.magicaldialog.core.design.Design;
-import dev.f0reach.magicaldialog.core.text.Template;
 import dev.f0reach.magicaldialog.dialog.BedrockScreen;
 import dev.f0reach.magicaldialog.dialog.Session;
 import dev.f0reach.magicaldialog.placeholder.PlayerContext;
@@ -12,8 +11,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.logging.Level;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.geysermc.geyser.api.GeyserApi;
@@ -29,7 +26,7 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
     private final DialogLibrary library;
     private final Path directory;
     private final FormSender forms = new FormSender();
-    private volatile ClickHandler handler = (player, session, element) -> { };
+    private volatile Clicks clicks;
     private Prepared prepared;
 
     private record Prepared(String hash, ResourcePack pack) {
@@ -72,54 +69,41 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
     }
 
     @Override
-    public boolean supports(final String dialog) {
-        return library.snapshot().bedrock().forms().containsKey(dialog);
+    public void onClick(final Clicks clicks) {
+        this.clicks = clicks;
     }
 
     @Override
-    public void onClick(final ClickHandler handler) {
-        this.handler = handler;
-    }
-
-    @Override
-    public void show(final Player player, final Session session, final PlayerContext context) {
-        show(player, session, context, null);
+    public void show(
+        final Player player, final Session session, final BedrockForm form, final PlayerContext context
+    ) {
+        show(player, session, form, context, null);
     }
 
     private void show(
-        final Player player, final Session session, final PlayerContext context, final String selected
+        final Player player, final Session session, final BedrockForm form, final PlayerContext context,
+        final String selected
     ) {
         final GeyserConnection connection = GeyserApi.api().connectionByUuid(player.getUniqueId());
-        final BedrockForm form = library.snapshot().bedrock().forms().get(session.dialogId());
-        if (connection == null || form == null) {
+        if (connection == null) {
             return;
         }
         forms.send(connection, form.title(context, selected), form.entries(context),
             index -> player.getScheduler().run(plugin,
-                task -> clicked(player, session, context, form, selected, index), null));
+                task -> clicked(player, session, form, context, selected, index), null));
     }
 
     private void clicked(
-        final Player player, final Session session, final PlayerContext context,
-        final BedrockForm form, final String selected, final int index
+        final Player player, final Session session, final BedrockForm form, final PlayerContext context,
+        final String selected, final int index
     ) {
-        if (index >= form.buttons().size()) {
-            // 標準の見た目では、動的テキストもボタンとして並ぶ
-            show(player, session, context, selected);
-            return;
+        final Design.Element element = index < form.buttons().size() ? form.buttons().get(index) : null;
+        if (element != null && element.hasAction()) {
+            clicks.click(player, session, element.id());
+        } else if (clicks.isCurrent(player, session)) {
+            // 説明を見せるだけの要素か、標準の見た目でボタンとして並ぶ動的テキスト。
+            // 押すとフォームが閉じるので、説明を出したまま開き直す
+            show(player, session, form, context, element == null ? selected : element.id());
         }
-        final Design.Element element = form.buttons().get(index);
-        if (!element.hasAction()) {
-            // 説明を見せるだけの要素。押すとフォームが閉じるので、説明を出したまま開き直す
-            show(player, session, context, element.id());
-            return;
-        }
-        if (element.action().type().isClientSide()) {
-            // フォームからはリンクもコピーも使えないので、チャットに出す
-            final String value = Template.plain(element.action().value(), context);
-            player.sendMessage(Component.text(value).clickEvent(ClickEvent.copyToClipboard(value)));
-            return;
-        }
-        handler.click(player, session, element.id());
     }
 }

@@ -67,14 +67,19 @@ public record BedrockForm(
         return out.append(RESET).append(design.title().isBlank() ? design.id() : design.title()).toString();
     }
 
-    /** フォームに並べる文字。並び順がパック側の collection_index と一致する。 */
+    /**
+     * フォームに並べる文字。並び順がパック側の collection_index と一致する。
+     * 番号がずれないよう数は変えず、表示条件を満たさない要素は空にする。中身を送ると、標準の見た目の相手に見えてしまう。
+     */
     public List<String> entries(final RenderContext context) {
         final List<String> out = new ArrayList<>();
         for (final Design.Element element : buttons) {
-            out.add(label(element));
+            out.add(Conditions.test(element.when(), context) ? label(element) : "");
         }
         for (final Design.Element element : live) {
-            out.add(LEGACY.serialize(named(Template.render(element.text() == null ? "" : element.text(), context))));
+            out.add(Conditions.test(element.when(), context)
+                ? LEGACY.serialize(named(Template.render(element.text() == null ? "" : element.text(), context)))
+                : "");
         }
         return out;
     }

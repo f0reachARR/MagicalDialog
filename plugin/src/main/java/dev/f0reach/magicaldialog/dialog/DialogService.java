@@ -1,6 +1,7 @@
 package dev.f0reach.magicaldialog.dialog;
 
 import dev.f0reach.magicaldialog.core.DialogLibrary;
+import dev.f0reach.magicaldialog.core.bedrock.BedrockForm;
 import dev.f0reach.magicaldialog.core.pack.CompiledDialog;
 import dev.f0reach.magicaldialog.pack.PackSender;
 import dev.f0reach.magicaldialog.placeholder.PlayerContext;
@@ -37,15 +38,18 @@ public final class DialogService {
 
     /** @return ダイアログが存在しなければ false */
     public boolean open(final Player player, final String id, final Map<String, String> args) {
-        if (!has(id)) {
+        // パックの適用を待つ間に保存されても、絵と画面の版がずれないよう、最初に見た版を最後まで使う
+        final DialogLibrary.Snapshot snapshot = library.snapshot();
+        final CompiledDialog dialog = snapshot.dialogs().get(id);
+        if (dialog == null) {
             return false;
         }
         if (bedrock.isBedrock(player)) {
-            show(player, id, args, true);
+            showOnBedrock(player, dialog, snapshot.bedrock().forms().get(id), args);
             return true;
         }
-        packs.ensure(player, () -> show(player, id, args, false), () -> player.sendMessage(Component.text(
-            "リソースパックを適用できなかったため、ダイアログを表示できません", NamedTextColor.RED)));
+        packs.ensure(player, snapshot.hash(), () -> show(player, dialog, args), () -> player.sendMessage(
+            Component.text("リソースパックを適用できなかったため、ダイアログを表示できません", NamedTextColor.RED)));
         return true;
     }
 
@@ -58,23 +62,25 @@ public final class DialogService {
         return sessions;
     }
 
-    private void show(
-        final Player player, final String id, final Map<String, String> args, final boolean onBedrock
-    ) {
-        final CompiledDialog dialog = library.snapshot().dialogs().get(id);
-        if (dialog == null) {
-            return;
-        }
+    private void show(final Player player, final CompiledDialog dialog, final Map<String, String> args) {
         final Session session = sessions.create(dialog, args);
         final PlayerContext context = contexts.create(player, session.args(), Map.of());
-        if (onBedrock && bedrock.supports(id)) {
-            bedrock.show(player, session, context);
-        } else if (onBedrock) {
+        player.showDialog(factory.create(session, context, factory.canvas(session, context,
+            hoverEffects ? HoverOverlay.forPlayer(player) : null)));
+        sessions.put(player.getUniqueId(), session);
+    }
+
+    /** @param form 専用の画面。入力欄か標準のボタンを使うダイアログにはなく、null */
+    private void showOnBedrock(
+        final Player player, final CompiledDialog dialog, final BedrockForm form, final Map<String, String> args
+    ) {
+        final Session session = sessions.create(dialog, args);
+        final PlayerContext context = contexts.create(player, session.args(), Map.of());
+        if (form != null) {
+            bedrock.show(player, session, form, context);
+        } else {
             // Java 版のパックが使えず絵は文字化けするので、入力欄とボタンだけを Geyser に変換してもらう
             player.showDialog(factory.create(session, context, Component.empty()));
-        } else {
-            player.showDialog(factory.create(session, context, factory.canvas(session, context,
-                hoverEffects ? HoverOverlay.forPlayer(player) : null)));
         }
         sessions.put(player.getUniqueId(), session);
     }

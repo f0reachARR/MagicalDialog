@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -34,6 +35,7 @@ import javax.imageio.ImageIO;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -86,7 +88,8 @@ final class HoverTest {
         for (final HoverTile tile : tiles) {
             final int r = tile.color() >> 16;
             final int g = tile.color() >> 8 & 255;
-            assertEquals(5, r >> 4);
+            assertEquals(9, r >> 4);
+            assertTrue(Math.abs((r & 15) - 8) <= 2 * scale && (g >> 4) < 2 * scale);
             assertEquals(scale, (g >> 2 & 3) + 1);
             assertEquals(h + 10, (g & 3) << 8 | tile.color() & 255);
             final int size = 256 / scale;
@@ -162,6 +165,17 @@ final class HoverTest {
 
     private static Map<String, byte[]> files(final PackBuilder pack) throws Exception {
         return new ClientSimulator(pack.build()).files();
+    }
+
+    @Test
+    void markerNeverMatchesNamedColorsOrTheirShadows() throws Exception {
+        final HoverTile tile = new PackBuilder(true).add(
+            design(300, 215, 1, new Design.Layer("l0", 0, 0, 40, 20, null, "a")), key -> SMALL)
+            .hovers().get("a").getFirst().glyphs().getFirst();
+        for (final NamedTextColor color : NamedTextColor.NAMES.values()) {
+            assertNotEquals(tile.color() >> 20, color.red() >> 4, color.toString());
+            assertNotEquals(tile.color() >> 20, color.red() / 4 >> 4, color.toString());
+        }
     }
 
     @Test
