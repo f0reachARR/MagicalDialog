@@ -1,0 +1,45 @@
+import type { Design, DesignElement } from './types'
+
+/** 画像に焼き込む種類か。 */
+export const isBaked = (e: DesignElement) => e.type === 'box' || e.type === 'image'
+
+export const isClickable = (e: DesignElement) => !!e.action && e.action.type !== 'none'
+
+/** ホバー元になれるか。ホバー表示の中にさらにホバーを作ることはできない。 */
+export const canBeHovered = (e: DesignElement) => e.type !== 'live' && !e.hoverOf
+
+/** 常に表示する要素と、hoverOf の要素にカーソルが乗っている間の要素を取り出す。 */
+export const bakedElements = (d: Design, hoverOf?: string) =>
+  d.elements.filter((e) => isBaked(e) && e.hoverOf === hoverOf)
+
+export const isTrigger = (d: Design, id: string) => d.elements.some((e) => e.hoverOf === id)
+
+/** その点でカーソルに反応する要素。ゲーム内と同じく、何も起きない要素は素通しする。 */
+export const hitTest = (d: Design, x: number, y: number) =>
+  d.elements.findLast(
+    (e) =>
+      canBeHovered(e) &&
+      (isClickable(e) || !!e.tooltip?.trim() || isTrigger(d, e.id)) &&
+      x >= e.x && x < e.x + e.w && y >= e.y && y < e.y + e.h,
+  )
+
+export interface LayerGroup {
+  element?: string
+  hover?: string
+  members: DesignElement[]
+}
+
+/** 表示条件のない要素が続く間は 1 枚にまとめ、条件付きの要素は 1 枚ずつに分ける。ホバー元ごとにも分ける。 */
+export function groupLayers(d: Design): LayerGroup[] {
+  const triggers = new Set(d.elements.flatMap((e) => (e.hoverOf ? [e.hoverOf] : [])))
+  return [undefined, ...triggers].flatMap((hover) => {
+    const groups: LayerGroup[] = []
+    for (const e of bakedElements(d, hover)) {
+      const last = groups.at(-1)
+      if (e.when) groups.push({ element: e.id, hover, members: [e] })
+      else if (last && !last.element) last.members.push(e)
+      else groups.push({ hover, members: [e] })
+    }
+    return groups
+  })
+}

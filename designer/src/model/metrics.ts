@@ -1,4 +1,4 @@
-import table from '../../plugin/src/main/resources/font-widths.txt?raw'
+import table from '../../../core/src/main/resources/font-widths.txt?raw'
 
 const starts: number[] = []
 const ends: number[] = []

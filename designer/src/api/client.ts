@@ -1,4 +1,4 @@
-import type { Design, DialogSummary, Meta } from './types'
+import type { Design, DialogSummary, Meta } from '../model/types'
 
 function readToken(): string {
   const match = location.hash.match(/token=([\w-]+)/)

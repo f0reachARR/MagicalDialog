@@ -1,56 +1,9 @@
-import { PADDING, ROW } from './geometry'
-import { layoutLive } from './metrics'
-import type { Design, DesignElement, Layer } from './types'
-
-export const BUILTIN_FONTS = [
-  { family: 'DotGothic16', label: 'DotGothic16（ドット）' },
-  { family: 'Noto Sans JP Variable', label: 'Noto Sans JP' },
-  { family: 'RocknRoll One', label: 'RocknRoll One' },
-]
+import { PADDING, ROW } from '../model/geometry'
+import { layoutLive } from '../model/metrics'
+import type { Design, DesignElement } from '../model/types'
+import { decoded, fontSpec } from './assets'
 
 type Ctx = CanvasRenderingContext2D
-
-const images = new Map<string, Promise<HTMLImageElement>>()
-const decoded = new Map<string, HTMLImageElement>()
-const fonts = new Map<string, string>()
-
-function loadImage(url: string): Promise<HTMLImageElement> {
-  let promise = images.get(url)
-  if (!promise) {
-    promise = new Promise((resolve, reject) => {
-      const img = new Image()
-      img.onload = () => {
-        decoded.set(url, img)
-        resolve(img)
-      }
-      img.onerror = () => reject(new Error('画像を読み込めません'))
-      img.src = url
-    })
-    images.set(url, promise)
-  }
-  return promise
-}
-
-const fontSpec = (e: DesignElement) =>
-  `${e.bold ? 700 : 400} ${e.size ?? 10}px "${e.font ?? BUILTIN_FONTS[0].family}", "Noto Sans JP Variable", sans-serif`
-
-/** 描画に使う画像と、文字に必要なフォントの部分集合を読み込む。 */
-export async function prepare(d: Design): Promise<void> {
-  for (const [name, url] of Object.entries(d.fonts)) {
-    if (fonts.get(name) === url) continue
-    const face = await new FontFace(name, `url(${url})`).load()
-    document.fonts.add(face)
-    fonts.set(name, url)
-  }
-  await Promise.all(
-    d.elements.flatMap((e): Promise<unknown>[] => {
-      if (e.type === 'image' && e.src && d.images[e.src]) return [loadImage(d.images[e.src])]
-      if (e.type === 'box' && e.text) return [document.fonts.load(fontSpec(e), e.text)]
-      if (e.type === 'live' && e.text) return [document.fonts.load('8px "DotGothic16"', e.text)]
-      return []
-    }),
-  )
-}
 
 function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath()
@@ -146,9 +99,8 @@ function drawElement(ctx: Ctx, d: Design, e: DesignElement) {
   ctx.restore()
 }
 
-const isBaked = (e: DesignElement) => e.type === 'box' || e.type === 'image'
-
-function surface(d: Design, elements: DesignElement[]): HTMLCanvasElement {
+/** 渡した要素だけを、焼き込みと同じ解像度で描く。 */
+export function surface(d: Design, elements: DesignElement[]): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = d.width * d.scale
   canvas.height = d.height * d.scale
@@ -157,8 +109,6 @@ function surface(d: Design, elements: DesignElement[]): HTMLCanvasElement {
   for (const e of elements) drawElement(ctx, d, e)
   return canvas
 }
-
-export const flatten = (d: Design) => surface(d, d.elements.filter(isBaked))
 
 /** 動的テキストの見本。文字の形は近似だが、送り幅と折り返しはゲーム内と一致する。 */
 export function drawLive(ctx: Ctx, d: Design) {
@@ -186,67 +136,5 @@ export function drawLive(ctx: Ctx, d: Design) {
         x += width
       }
     })
-  }
-}
-
-/** 描画が残っている範囲を GUI ピクセル単位で求める。空なら null。 */
-function bounds(canvas: HTMLCanvasElement, scale: number) {
-  const { width, height } = canvas
-  const data = canvas.getContext('2d')!.getImageData(0, 0, width, height).data
-  let x0 = width
-  let y0 = height
-  let x1 = -1
-  let y1 = -1
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      // 不透明度 0.1 未満はゲーム側で描かれない
-      if (data[(y * width + x) * 4 + 3] < 26) continue
-      if (x < x0) x0 = x
-      if (x > x1) x1 = x
-      if (y < y0) y0 = y
-      if (y > y1) y1 = y
-    }
-  }
-  if (x1 < 0) return null
-  const x = Math.floor(x0 / scale)
-  const y = Math.floor(y0 / scale)
-  return { x, y, w: Math.ceil((x1 + 1) / scale) - x, h: Math.ceil((y1 + 1) / scale) - y }
-}
-
-/** 表示条件のない要素が続く間は 1 枚にまとめ、条件付きの要素は 1 枚ずつに分ける。 */
-export function groupLayers(elements: DesignElement[]): { element?: string; members: DesignElement[] }[] {
-  const groups: { element?: string; members: DesignElement[] }[] = []
-  for (const e of elements.filter(isBaked)) {
-    const last = groups.at(-1)
-    if (e.when) groups.push({ element: e.id, members: [e] })
-    else if (last && !last.element) last.members.push(e)
-    else groups.push({ members: [e] })
-  }
-  return groups
-}
-
-export async function bake(d: Design): Promise<{ design: Design; baked: Record<string, string> }> {
-  await prepare(d)
-  const layers: Layer[] = []
-  const baked: Record<string, string> = {}
-  for (const group of groupLayers(d.elements)) {
-    const canvas = surface(d, group.members)
-    const box = bounds(canvas, d.scale)
-    if (!box) continue
-    const out = document.createElement('canvas')
-    out.width = box.w * d.scale
-    out.height = box.h * d.scale
-    out.getContext('2d')!.drawImage(canvas, -box.x * d.scale, -box.y * d.scale)
-    const key = `l${layers.length}`
-    baked[key] = out.toDataURL('image/png')
-    layers.push({ key, ...box, ...(group.element ? { element: group.element } : {}) })
-  }
-  const usedImages = new Set(d.elements.map((e) => e.src))
-  const usedFonts = new Set(d.elements.map((e) => e.font))
-  const keep = (all: Record<string, string>, used: Set<string | undefined>) =>
-    Object.fromEntries(Object.entries(all).filter(([key]) => used.has(key)))
-  return {
-    design: { ...d, layers, images: keep(d.images, usedImages), fonts: keep(d.fonts, usedFonts) },
-    baked,
   }
 }

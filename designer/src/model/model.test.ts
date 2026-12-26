@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { normalize, placeOnScreen, snapHeight, snapWidth } from './geometry'
 import { advance, layoutLive } from './metrics'
 import { emptyDesign } from './presets'
-import { groupLayers } from './render'
+import { groupLayers } from './layers'
 import type { DesignElement } from './types'
 
 const el = (id: string, rest: Partial<DesignElement> = {}): DesignElement => ({
@@ -43,7 +43,16 @@ describe('live text', () => {
 
 it('条件付きの要素だけを別レイヤーに分け、重なり順を保つ', () => {
   const when = { type: 'permission' as const, left: 'x', right: '' }
-  const groups = groupLayers([el('a'), el('b'), el('c', { when }), el('t', { type: 'live' }), el('d'), el('e')])
+  const elements = [el('a'), el('b'), el('c', { when }), el('t', { type: 'live' }), el('d'), el('e')]
+  const groups = groupLayers({ ...emptyDesign('x'), elements })
   expect(groups.map((g) => g.members.map((m) => m.id))).toEqual([['a', 'b'], ['c'], ['d', 'e']])
   expect(groups.map((g) => g.element)).toEqual([undefined, 'c', undefined])
+})
+
+it('ホバー表示はホバー元ごとにまとめ、常に表示する画像を分断しない', () => {
+  const elements = [el('a'), el('h1', { hoverOf: 'a' }), el('b'), el('h2', { hoverOf: 'b' }), el('h3', { hoverOf: 'a' })]
+  const groups = groupLayers({ ...emptyDesign('x'), elements })
+  expect(groups.map((g) => [g.hover, g.members.map((m) => m.id)])).toEqual([
+    [undefined, ['a', 'b']], ['a', ['h1', 'h3']], ['b', ['h2']],
+  ])
 })

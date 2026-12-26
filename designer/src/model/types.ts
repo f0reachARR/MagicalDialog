@@ -49,6 +49,8 @@ export interface DesignElement {
   action?: Action
   tooltip?: string
   when?: Condition
+  /** この ID の要素にカーソルが乗っている間だけ表示する。box と image だけに指定できる。 */
+  hoverOf?: string
 }
 
 export interface DialogInput {
@@ -78,7 +80,10 @@ export interface Layer {
   y: number
   w: number
   h: number
+  /** この要素の表示条件に従う */
   element?: string
+  /** この要素にカーソルが乗っている間だけ表示する */
+  hover?: string
 }
 
 export interface Design {
@@ -107,5 +112,6 @@ export interface DialogSummary {
 
 export interface Meta {
   consoleActions: boolean
+  hoverEffects: boolean
   players: string[]
 }
