@@ -1,0 +1,83 @@
+plugins {
+    java
+    id("xyz.jpenilla.run-paper") version "3.0.2"
+}
+
+val minecraftVersion = "26.2"
+
+repositories {
+    mavenCentral()
+    maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://repo.extendedclip.com/releases/")
+}
+
+dependencies {
+    compileOnly("io.papermc.paper:paper-api:$minecraftVersion.build.135-stable")
+    compileOnly("me.clip:placeholderapi:2.12.3") { isTransitive = false }
+
+    testImplementation("io.papermc.paper:paper-api:$minecraftVersion.build.135-stable")
+    testImplementation(platform("org.junit:junit-bom:6.0.0"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+java {
+    toolchain.languageVersion.set(JavaLanguageVersion.of(25))
+}
+
+// デザイナー（Vite）をビルドし、jar の web/ に同梱する。
+val designerDir = rootProject.layout.projectDirectory.dir("designer")
+
+val installDesigner = tasks.register<Exec>("installDesigner") {
+    workingDir(designerDir)
+    commandLine("npm", "ci", "--no-audit", "--no-fund")
+    inputs.file(designerDir.file("package-lock.json"))
+    outputs.file(designerDir.file("node_modules/.package-lock.json"))
+}
+
+val buildDesigner = tasks.register<Exec>("buildDesigner") {
+    dependsOn(installDesigner)
+    workingDir(designerDir)
+    commandLine("npm", "run", "build")
+    inputs.dir(designerDir.dir("src"))
+    inputs.files(
+        designerDir.file("index.html"),
+        designerDir.file("package.json"),
+        designerDir.file("vite.config.ts"),
+        designerDir.file("tsconfig.json"),
+        "src/main/resources/font-widths.txt",
+    )
+    outputs.dir(designerDir.dir("dist"))
+}
+
+tasks {
+    compileJava {
+        options.encoding = "UTF-8"
+        options.release.set(25)
+    }
+    compileTestJava {
+        options.encoding = "UTF-8"
+    }
+    processResources {
+        val props = mapOf("version" to project.version.toString())
+        inputs.properties(props)
+        filesMatching("paper-plugin.yml") { expand(props) }
+        from(buildDesigner) { into("web") }
+        // 同梱フォントは SIL OFL 1.1。再配布にはライセンス文の添付が必要。
+        for (font in listOf("@fontsource/dotgothic16", "@fontsource/rocknroll-one", "@fontsource-variable/noto-sans-jp")) {
+            from(designerDir.file("node_modules/$font/LICENSE")) {
+                into("licenses")
+                rename { font.substringAfter('/') + ".txt" }
+            }
+        }
+    }
+    jar {
+        archiveBaseName.set("MagicalDialog")
+    }
+    test {
+        useJUnitPlatform()
+    }
+    runServer {
+        minecraftVersion(minecraftVersion)
+    }
+}

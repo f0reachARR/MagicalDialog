@@ -1,0 +1,20 @@
+# デザイナーとリソースパック配布を担う内蔵 HTTP サーバー
+web:
+  bind: 0.0.0.0
+  port: 8123
+  # プレイヤーとブラウザから見える URL。例: https://dialog.example.com
+  # 空の場合、プレイヤーがサーバー接続に使ったホスト名とポート番号から組み立てる。
+  public-url: ""
+  # /magicaldialog editor が発行するリンクの有効時間
+  token-hours: 12
+
+pack:
+  # 参加時に送る。false の場合は、最初にダイアログを開くときに送る。
+  send-on-join: true
+  # true の場合、拒否したプレイヤーは切断される。
+  required: false
+  prompt: "<yellow>ダイアログの表示にリソースパックを使用します"
+
+# 「コンソールで実行」アクションを許可するか。
+# true にすると、デザイナーのリンクを持つ人は任意のコンソールコマンドを仕込める。
+console-actions: false

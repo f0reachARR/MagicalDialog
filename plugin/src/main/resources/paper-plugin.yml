@@ -1,0 +1,19 @@
+name: MagicalDialog
+version: "${version}"
+main: dev.f0reach.magicaldialog.MagicalDialogPlugin
+api-version: "26.2"
+description: Pixel-perfect dialogs with a web designer
+authors: [f0reachARR]
+dependencies:
+  server:
+    PlaceholderAPI:
+      load: BEFORE
+      required: false
+      join-classpath: true
+permissions:
+  magicaldialog.admin:
+    description: Manage dialogs and issue designer links
+    default: op
+  magicaldialog.open:
+    description: Open dialogs for yourself with /magicaldialog open
+    default: op

@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest'
+import { normalize, placeOnScreen, snapHeight, snapWidth } from './geometry'
+import { advance, layoutLive } from './metrics'
+import { emptyDesign } from './presets'
+import { groupLayers } from './render'
+import type { DesignElement } from './types'
+
+const el = (id: string, rest: Partial<DesignElement> = {}): DesignElement => ({
+  id, type: 'box', name: id, x: 0, y: 0, w: 10, h: 10, ...rest,
+})
+const text = (lines: { char: string }[][]) => lines.map((l) => l.map((c) => c.char).join(''))
+
+describe('geometry', () => {
+  it('サーバーの検証を通る大きさに丸める', () => {
+    for (let n = 0; n < 1200; n++) {
+      expect(snapWidth(n) % 2).toBe(0)
+      expect((snapHeight(n) - 8) % 9).toBe(0)
+      expect(snapHeight(n)).toBeLessThanOrEqual(512)
+    }
+  })
+  it('動的テキストを行に吸着させる', () => {
+    expect(normalize(el('a', { type: 'live', y: 20, h: 14 }))).toMatchObject({ y: 22, h: 18 })
+  })
+  it('画面に収まらない場合を検出する', () => {
+    const d = { ...emptyDesign('a'), height: 197 }
+    expect(placeOnScreen(d, { w: 480, h: 270 })).toMatchObject({ x: 90, y: 58, scrolls: false })
+    expect(placeOnScreen(d, { w: 320, h: 240 }).scrolls).toBe(true)
+  })
+})
+
+describe('live text', () => {
+  it('バニラの送り幅を返す', () => {
+    expect([advance(0x41), advance(0x69), advance(0x3042), advance(0x20)]).toEqual([6, 2, 9, 4])
+  })
+  it('空白か文字の間で折り返し、あふれたら省略する', () => {
+    expect(text(layoutLive('aaa bbb', 30, 2))).toEqual(['aaa', 'bbb'])
+    expect(text(layoutLive('あいうえお', 27, 2))).toEqual(['あいう', 'えお'])
+    expect(text(layoutLive('あいうえお', 27, 1))).toEqual(['あい...'])
+    expect(text(layoutLive('<red>a</red><br>b', 27, 2))).toEqual(['a', 'b'])
+    expect(text(layoutLive('{online}/{max} {arg:x}', 200, 1))).toEqual(['24/100 {arg:x}'])
+  })
+})
+
+it('条件付きの要素だけを別レイヤーに分け、重なり順を保つ', () => {
+  const when = { type: 'permission' as const, left: 'x', right: '' }
+  const groups = groupLayers([el('a'), el('b'), el('c', { when }), el('t', { type: 'live' }), el('d'), el('e')])
+  expect(groups.map((g) => g.members.map((m) => m.id))).toEqual([['a', 'b'], ['c'], ['d', 'e']])
+  expect(groups.map((g) => g.element)).toEqual([undefined, 'c', undefined])
+})
