@@ -35,9 +35,18 @@ export async function refresh() {
   }))
 }
 
+/** 最後に始めた読み込み。後から始めたものや新規作成があれば、古い結果は捨てる。 */
+let opening = 0
+
 export async function open(id: string) {
+  const ticket = ++opening
+  const before = useEditor.getState().design
   const loaded = await api.load(id)
-  load({ ...emptyDesign(id), ...loaded }, true)
+  if (ticket !== opening) return
+  if (useEditor.getState().design !== before) {
+    throw new Error(`${id} の読み込み中に編集されたため、切り替えを中止しました`)
+  }
+  load({ ...emptyDesign(id), ...loaded, id }, true)
 }
 
 async function openFirst() {
@@ -54,6 +63,7 @@ export async function start() {
 export type Source = 'sample' | 'empty' | 'copy'
 
 export function createDialog(id: string, source: Source) {
+  opening++
   const { design } = useEditor.getState()
   const make: Record<Source, () => Design> = {
     sample: () => sampleDesign(id),
@@ -63,18 +73,30 @@ export function createDialog(id: string, source: Source) {
   load(make[source](), false)
 }
 
-export async function save() {
-  const { design } = useEditor.getState()
-  if (!design || get().busy) return
-  set({ busy: true })
-  try {
-    const result = await bake(design)
-    await api.save(result.design, result.baked)
-    markSaved(design)
-    await refresh()
-  } finally {
-    set({ busy: false })
+let saving: Promise<void> | null = null
+
+/** 終わった時点で、呼んだときの内容が保存されている。 */
+export async function save(): Promise<void> {
+  if (saving) {
+    // 進行中の保存には、始まった後の編集が入っていない
+    await saving.catch(() => {})
+    return isDirty(useEditor.getState()) ? save() : undefined
   }
+  const { design } = useEditor.getState()
+  if (!design) return
+  set({ busy: true })
+  saving = write(design).finally(() => {
+    saving = null
+    set({ busy: false })
+  })
+  await saving
+  await refresh()
+}
+
+async function write(design: Design) {
+  const result = await bake(design)
+  await api.save(result.design, result.baked)
+  markSaved(design)
 }
 
 /** 必要なら保存してから、選んだプレイヤーの画面に表示する。 */
@@ -88,6 +110,9 @@ export async function showInGame() {
 export async function remove() {
   const { design } = useEditor.getState()
   if (!design) return
+  // 保存が後から終わると、消したものが戻ってしまう
+  await saving?.catch(() => {})
+  await refresh()
   if (get().dialogs.some((d) => d.id === design.id)) await api.remove(design.id)
   await refresh()
   await openFirst()

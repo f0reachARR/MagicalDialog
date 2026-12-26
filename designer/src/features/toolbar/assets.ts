@@ -1,5 +1,6 @@
 import { readDataUrl } from '../../components/files'
 import { newId } from '../../model/presets'
+import { BUILTIN_FONTS } from '../../render/assets'
 import { addElement, update } from '../../store/editor'
 
 const MAX_INITIAL = 128
@@ -30,16 +31,27 @@ export async function importImage(file: File, replace?: string) {
   )
 }
 
+/** 内蔵や取り込み済みの別のフォントと重ならない名前。同じファイルなら使い回す。 */
+export function fontName(base: string, url: string, fonts: Record<string, string>): string {
+  const taken = (name: string) => BUILTIN_FONTS.some((f) => f.family === name) || (name in fonts && fonts[name] !== url)
+  let name = base
+  for (let i = 2; taken(name); i++) name = `${base} (${i})`
+  return name
+}
+
 /** フォントを取り込み、指定した要素に使う。 */
 export async function importFont(file: File, element: string) {
-  const name = file.name.replace(/\.[^.]+$/, '').replace(/["\\]/g, '')
+  const base = file.name.replace(/\.[^.]+$/, '').replace(/["\\]/g, '')
   const url = await readDataUrl(file)
-  await new FontFace(name, `url(${url})`).load().catch(() => {
+  await new FontFace(base, `url(${url})`).load().catch(() => {
     throw new Error(`${file.name} はフォントとして読み込めません`)
   })
-  update((d) => ({
-    ...d,
-    fonts: { ...d.fonts, [name]: url },
-    elements: d.elements.map((e) => (e.id === element ? { ...e, font: name } : e)),
-  }))
+  update((d) => {
+    const name = fontName(base, url, d.fonts)
+    return {
+      ...d,
+      fonts: { ...d.fonts, [name]: url },
+      elements: d.elements.map((e) => (e.id === element ? { ...e, font: name } : e)),
+    }
+  })
 }

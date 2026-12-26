@@ -12,7 +12,10 @@ import { ALIGN, type FieldProps } from './shared'
 export function BoxFields({ design, element: e, set }: FieldProps & { design: Design }) {
   const fonts = [
     ...BUILTIN_FONTS.map((f) => [f.family, f.label] as const),
-    ...Object.keys(design.fonts).map((name) => [name, name] as const),
+    // 選択肢が重複すると画面全体が落ちるので、以前に取り込んだ同名のフォントは除く
+    ...Object.keys(design.fonts)
+      .filter((name) => !BUILTIN_FONTS.some((f) => f.family === name))
+      .map((name) => [name, name] as const),
   ]
   return (
     <>

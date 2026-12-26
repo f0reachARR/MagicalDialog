@@ -33,7 +33,8 @@ export function load(design: Design | null, saved: boolean) {
   set({ design, saved: saved ? design : null, selected: null, past: [], future: [] })
 }
 
-export const markSaved = (saved: Design) => set({ saved })
+/** 保存している間に別のダイアログへ移っていたら、何もしない。 */
+export const markSaved = (saved: Design) => set((s) => (s.design?.id === saved.id ? { saved } : s))
 export const select = (selected: string | null) => set({ selected })
 
 /** 取り消し可能な変更。key が同じ変更が続く間は 1 手にまとめる。 */

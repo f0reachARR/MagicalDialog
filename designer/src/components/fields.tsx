@@ -17,27 +17,35 @@ interface NumberFieldProps {
   min?: number
   max?: number
   step?: number
+  /** 使える値への丸め方 */
+  snap?: (value: number) => number
   onChange: (value: number) => void
 }
 
-/** 入力途中の値で確定しないよう、範囲外や空欄の間は親へ伝えない。 */
-export function NumberField({ label, value, min = -Infinity, max = Infinity, step, onChange }: NumberFieldProps) {
-  const [text, setText] = useState<number | string>(value)
-  useEffect(() => setText(value), [value])
+/**
+ * 範囲外や空欄の間は親へ伝えない。
+ * 丸めた値は入力を終えるまで欄に出さない。途中で書き換えると、続きを打ったときに別の数になる。
+ */
+export function NumberField({
+  label, value, min = -Infinity, max = Infinity, step, snap = (v) => v, onChange,
+}: NumberFieldProps) {
+  // value は、この入力から決まるはずの値。取り消しなどで外から変わったら食い違うので、入力中の文字を捨てる
+  const [draft, setDraft] = useState<{ text: number | string; value: number } | null>(null)
   return (
     <NumberInput
       size="xs"
       label={label}
-      value={text}
+      value={draft?.value === value ? draft.text : value}
       min={min}
       max={max}
       step={step}
       clampBehavior="none"
       onChange={(next) => {
-        setText(next)
-        if (typeof next === 'number' && next >= min && next <= max && next !== value) onChange(next)
+        const result = typeof next === 'number' && next >= min && next <= max ? snap(next) : value
+        setDraft({ text: next, value: result })
+        if (result !== value) onChange(result)
       }}
-      onBlur={() => setText(value)}
+      onBlur={() => setDraft(null)}
     />
   )
 }

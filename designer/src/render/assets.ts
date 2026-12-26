@@ -9,7 +9,7 @@ export const BUILTIN_FONTS = [
 const images = new Map<string, Promise<HTMLImageElement>>()
 /** 読み込み済みの画像。描画は同期で行うため、間に合わなかったものは描かない。 */
 export const decoded = new Map<string, HTMLImageElement>()
-const fonts = new Map<string, string>()
+const fonts = new Map<string, { url: string; face: FontFace }>()
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   let promise = images.get(url)
@@ -34,10 +34,13 @@ export const fontSpec = (e: DesignElement) =>
 /** 描画に使う画像と、文字に必要なフォントの部分集合を読み込む。 */
 export async function prepare(d: Design): Promise<void> {
   for (const [name, url] of Object.entries(d.fonts)) {
-    if (fonts.get(name) === url) continue
+    const old = fonts.get(name)
+    if (old?.url === url) continue
     const face = await new FontFace(name, `url(${url})`).load()
+    // 別のダイアログが同じ名前で違うフォントを使っていることがある
+    if (old) document.fonts.delete(old.face)
     document.fonts.add(face)
-    fonts.set(name, url)
+    fonts.set(name, { url, face })
   }
   await Promise.all(
     d.elements.flatMap((e): Promise<unknown>[] => {

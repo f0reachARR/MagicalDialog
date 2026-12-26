@@ -37,18 +37,21 @@ function TimingFields({ design, element, set }: { design: Design; element: Desig
 
 export function ElementInspector({ design, element: e }: { design: Design; element: DesignElement }) {
   const set: SetField = (key) => (value) => patchElement(e.id, { [key]: value }, `${e.id}.${key}`)
-  const geometry = (key: 'x' | 'y' | 'w' | 'h') => (value: number) =>
-    patchElement(e.id, normalize({ ...e, [key]: value }), `${e.id}.${key}`)
+  const geometry = (key: 'x' | 'y' | 'w' | 'h') => ({
+    value: e[key],
+    snap: (value: number) => normalize({ ...e, [key]: value })[key],
+    onChange: (value: number) => patchElement(e.id, normalize({ ...e, [key]: value }), `${e.id}.${key}`),
+  })
   const rowStep = e.type === 'live' ? 9 : 1
   return (
     <>
       <Section title="要素">
         <TextInput label="名前" value={e.name} onChange={(ev) => set('name')(ev.currentTarget.value)} />
         <SimpleGrid cols={2} spacing="xs">
-          <NumberField label="X" value={e.x} onChange={geometry('x')} />
-          <NumberField label="Y" value={e.y} step={rowStep} onChange={geometry('y')} />
-          <NumberField label="幅" value={e.w} min={1} max={2048} onChange={geometry('w')} />
-          <NumberField label="高さ" value={e.h} min={1} max={2048} step={rowStep} onChange={geometry('h')} />
+          <NumberField label="X" {...geometry('x')} />
+          <NumberField label="Y" step={rowStep} {...geometry('y')} />
+          <NumberField label="幅" min={1} max={2048} {...geometry('w')} />
+          <NumberField label="高さ" min={1} max={2048} step={rowStep} {...geometry('h')} />
         </SimpleGrid>
         {isBaked(e) && (
           <NumberField

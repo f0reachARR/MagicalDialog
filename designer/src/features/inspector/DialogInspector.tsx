@@ -15,8 +15,8 @@ export function DialogInspector({ design: d }: { design: Design }) {
       <Section title="ダイアログ">
         <TextInput label="表示名" value={d.title} onChange={(e) => patchDesign({ title: e.currentTarget.value }, 'title')} />
         <SimpleGrid cols={2} spacing="xs">
-          <NumberField label="幅" value={d.width} min={40} max={1024} step={2} onChange={(v) => patchDesign({ width: snapWidth(v) }, 'width')} />
-          <NumberField label="高さ" value={d.height} min={26} max={512} step={9} onChange={(v) => patchDesign({ height: snapHeight(v) }, 'height')} />
+          <NumberField label="幅" value={d.width} min={40} max={1024} step={2} snap={snapWidth} onChange={(width) => patchDesign({ width }, 'width')} />
+          <NumberField label="高さ" value={d.height} min={26} max={512} step={9} snap={snapHeight} onChange={(height) => patchDesign({ height }, 'height')} />
         </SimpleGrid>
         <Hint>幅は偶数、高さは 9 の倍数 + 8 に揃います。</Hint>
         <SegmentField
