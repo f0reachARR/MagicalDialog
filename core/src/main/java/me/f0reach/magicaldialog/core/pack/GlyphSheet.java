@@ -1,0 +1,148 @@
+package me.f0reach.magicaldialog.core.pack;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import me.f0reach.magicaldialog.core.design.Design;
+import me.f0reach.magicaldialog.core.design.InvalidDesignException;
+import net.kyori.adventure.key.Key;
+
+/**
+ * ダイアログ 1 つ分の専用フォント。画像をグリフに分割して文字を割り当てる。
+ *
+ * <p>キャンバスのグリフはすべて 1 行目に置く。1 行目の文字列は上端から 4px 下にあり、ビットマップの上端は
+ * {@code 4 + 7 - ascent} になるので、{@code ascent = 11 - y} で任意の高さに描ける。
+ */
+final class GlyphSheet {
+    private static final int BASELINE = 11;
+    /** フォントのアトラスは 256x256 で、これを超えるグリフは描画されない。 */
+    private static final int MAX_TEXTURE = 256;
+    private static final int MARKER = 0x01000000;
+    private static final char FIRST = '\uE000';
+    private static final char LAST = '\uF7FF';
+
+    private final ResourcePack pack;
+    private final Design design;
+    private final Key font;
+    private final JsonArray providers = new JsonArray();
+    private char next = FIRST;
+
+    GlyphSheet(final ResourcePack pack, final Design design) {
+        this.pack = pack;
+        this.design = design;
+        this.font = Key.key(PackBuilder.NAMESPACE, "d_" + design.id());
+        providers.add(Spaces.provider());
+    }
+
+    /** フォント定義を書き出す。 */
+    Key finish() {
+        pack.font(font, providers);
+        return font;
+    }
+
+    List<Glyph> image(final Design.Layer layer, final BufferedImage image) throws IOException, InvalidDesignException {
+        final int scale = design.scale();
+        final int tile = MAX_TEXTURE / scale;
+        final List<Glyph> glyphs = new ArrayList<>();
+        for (int ty = 0; ty < layer.h(); ty += tile) {
+            for (int tx = 0; tx < layer.w(); tx += tile) {
+                final int w = Math.min(tile, layer.w() - tx);
+                final int h = Math.min(tile, layer.h() - ty);
+                final int[] pixels = image.getRGB(tx * scale, ty * scale, w * scale, h * scale, null, 0, w * scale);
+                if (!Images.isBlank(pixels)) {
+                    glyphs.add(glyph(layer.x() + tx, layer.y() + ty, w, h, scale, pixels, w * scale - 1, w + 1));
+                }
+            }
+        }
+        return glyphs;
+    }
+
+    List<Glyph> hit(final Design.Element e) throws IOException, InvalidDesignException {
+        final int left = Math.max(0, e.x());
+        final int top = Math.max(0, e.y());
+        final int right = Math.min(design.width(), e.x() + e.w());
+        final int bottom = Math.min(design.height(), e.y() + e.h());
+        final List<Glyph> glyphs = new ArrayList<>();
+        for (int y = top; y < bottom; y += MAX_TEXTURE) {
+            for (int x = left; x < right; x += MAX_TEXTURE) {
+                final int w = Math.min(MAX_TEXTURE, right - x);
+                final int h = Math.min(MAX_TEXTURE, bottom - y);
+                // クリック判定の幅は送り幅で決まる。右から 2 列目に印を置き、送り幅を w に合わせる。
+                final int marker = Math.max(0, w - 2);
+                glyphs.add(glyph(x, y, w, h, 1, new int[w * h], marker, marker + 2));
+            }
+        }
+        return glyphs;
+    }
+
+    /** レイヤーを {@link HoverTile} の格子で切り分ける。テクスチャは必ずアトラスいっぱいの大きさにする。 */
+    List<HoverTile> hover(final Design.Layer layer, final BufferedImage image)
+        throws IOException, InvalidDesignException {
+        final int scale = design.scale();
+        final int tile = HoverTile.tileSize(scale);
+        final int gridLeft = design.width() / 2 - HoverTile.CENTER_COLUMN * tile;
+        final List<HoverTile> tiles = new ArrayList<>();
+        for (int row = layer.y() / tile; row * tile < layer.y() + layer.h(); row++) {
+            final int first = Math.floorDiv(layer.x() - gridLeft, tile);
+            for (int column = first; gridLeft + column * tile < layer.x() + layer.w(); column++) {
+                final int offsetX = (layer.x() - gridLeft - column * tile) * scale;
+                final int offsetY = (layer.y() - row * tile) * scale;
+                // 格子の外にはみ出した画素は、隣のタイルと重ならないよう描かない
+                final BufferedImage out =
+                    new BufferedImage(HoverTile.TEXTURE, HoverTile.TEXTURE, BufferedImage.TYPE_INT_ARGB);
+                final var graphics = out.createGraphics();
+                graphics.clipRect(0, 0, tile * scale, tile * scale);
+                graphics.drawImage(image, offsetX, offsetY, null);
+                graphics.dispose();
+                if (Images.isBlank(out.getRGB(0, 0, out.getWidth(), out.getHeight(), null, 0, out.getWidth()))) {
+                    continue;
+                }
+                // 大きさと位置はシェーダーが決めるので、フォント上の寸法は仮の値でよい
+                final char character = define(out, 8, 7);
+                tiles.add(new HoverTile(character, HoverTile.color(column, row, scale, design.contentHeight())));
+            }
+        }
+        return tiles;
+    }
+
+    /**
+     * 送り幅は、不透明度が 0 でない右端の列から決まる。描画時に捨てられる不透明度 1/255 の点を
+     * markerColumn に置き、絵柄に関係なく送り幅を固定する。
+     */
+    private Glyph glyph(
+        final int x, final int y, final int w, final int h, final int scale,
+        final int[] pixels, final int markerColumn, final int advance
+    ) throws IOException, InvalidDesignException {
+        // ascent は height を超えられない。上端付近の低いグリフは下に透明な余白を足す。
+        final int height = Math.max(h, BASELINE - y);
+        final BufferedImage out = new BufferedImage(w * scale, height * scale, BufferedImage.TYPE_INT_ARGB);
+        out.setRGB(0, 0, w * scale, h * scale, pixels, 0, w * scale);
+        if (out.getRGB(markerColumn, 0) >>> 24 == 0) {
+            out.setRGB(markerColumn, 0, MARKER);
+        }
+        return new Glyph(x, advance, define(out, height, BASELINE - y));
+    }
+
+    private char define(final BufferedImage image, final int height, final int ascent)
+        throws IOException, InvalidDesignException {
+        if (next > LAST) {
+            throw new InvalidDesignException("画像の分割数が上限を超えました。解像度を下げてください");
+        }
+        final char character = next++;
+        final String name = "font/" + design.id() + "/" + Integer.toHexString(character) + ".png";
+        pack.put("assets/" + PackBuilder.NAMESPACE + "/textures/" + name, Images.encode(image));
+        final JsonArray chars = new JsonArray();
+        chars.add(String.valueOf(character));
+        final JsonObject provider = new JsonObject();
+        provider.addProperty("type", "bitmap");
+        provider.addProperty("file", PackBuilder.NAMESPACE + ":" + name);
+        provider.addProperty("height", height);
+        provider.addProperty("ascent", ascent);
+        provider.add("chars", chars);
+        providers.add(provider);
+        return character;
+    }
+}

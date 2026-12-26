@@ -1,6 +1,6 @@
 name: MagicalDialog
 version: "${version}"
-main: dev.f0reach.magicaldialog.MagicalDialogPlugin
+main: me.f0reach.magicaldialog.MagicalDialogPlugin
 api-version: "26.2"
 description: Pixel-perfect dialogs with a web designer
 authors: [f0reachARR]

@@ -1,0 +1,86 @@
+package me.f0reach.magicaldialog.core.bedrock;
+
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import me.f0reach.magicaldialog.core.canvas.Conditions;
+import me.f0reach.magicaldialog.core.design.Design;
+import me.f0reach.magicaldialog.core.text.RenderContext;
+import me.f0reach.magicaldialog.core.text.Template;
+
+/**
+ * 統合版のフォームで送る内容。パック側の定義と番号を共有する。
+ *
+ * <p>どの画面を出すか、どの要素を見せるかは、タイトルの先頭に置いた書式コードの列で伝える。
+ * 書式コードは表示されないので、パックが当たっていない相手には普通のフォームに見える。
+ *
+ * @param marker      画面を見分ける目印。内容が変わると変わるため、古いパックの相手は標準の見た目に戻る
+ * @param buttons     押せる要素。フォームのボタン番号の順
+ * @param live        動的テキスト。ボタンの後ろに、同じくボタンとして並べる
+ * @param conditional 表示条件を持つ要素
+ */
+public record BedrockForm(
+    Design design,
+    String marker,
+    List<Design.Element> buttons,
+    List<Design.Element> live,
+    List<Design.Element> conditional
+) {
+    static String marker(final int hash) {
+        return "§m§d" + codes(HexFormat.of().toHexDigits(hash));
+    }
+
+    /** 表示条件を満たす要素の印。 */
+    static String visible(final int conditional) {
+        return "§p" + codes(HexFormat.of().toHexDigits((short) conditional));
+    }
+
+    /** 押した後も説明を出したままにする要素の印。 */
+    static String selected(final int button) {
+        return "§q" + codes(HexFormat.of().toHexDigits((short) button));
+    }
+
+    private static String codes(final String hex) {
+        return hex.replaceAll(".", "§$0");
+    }
+
+    /** @param selected 説明を出したままにする要素の ID。無ければ null */
+    public String title(final RenderContext context, final String selected) {
+        final StringBuilder out = new StringBuilder(marker);
+        for (int i = 0; i < conditional.size(); i++) {
+            if (Conditions.test(conditional.get(i).when(), context)) {
+                out.append(visible(i));
+            }
+        }
+        for (int i = 0; i < buttons.size(); i++) {
+            if (buttons.get(i).id().equals(selected)) {
+                out.append(selected(i));
+            }
+        }
+        return out.append(BedrockText.RESET).append(design.title().isBlank() ? design.id() : design.title()).toString();
+    }
+
+    /**
+     * フォームに並べる文字。並び順がパック側の collection_index と一致する。
+     * 番号がずれないよう数は変えず、表示条件を満たさない要素は空にする。中身を送ると、標準の見た目の相手に見えてしまう。
+     */
+    public List<String> entries(final RenderContext context) {
+        final List<String> out = new ArrayList<>();
+        for (final Design.Element element : buttons) {
+            out.add(Conditions.test(element.when(), context) ? label(element) : "");
+        }
+        for (final Design.Element element : live) {
+            out.add(Conditions.test(element.when(), context)
+                ? BedrockText.of(Template.render(element.text() == null ? "" : element.text(), context))
+                : "");
+        }
+        return out;
+    }
+
+    private static String label(final Design.Element element) {
+        if (element.text() != null && !element.text().isBlank()) {
+            return element.text();
+        }
+        return element.hasTooltip() ? element.tooltip() : element.id();
+    }
+}
