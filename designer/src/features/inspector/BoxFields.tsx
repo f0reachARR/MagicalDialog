@@ -44,6 +44,7 @@ export function BoxFields({ design, element: e, set }: FieldProps & { design: De
           <NumberField label="枠の太さ" value={e.strokeWidth ?? 1} min={0} max={50} step={0.5} onChange={set('strokeWidth')} />
           <NumberField label="角丸" value={e.radius ?? 0} min={0} max={200} onChange={set('radius')} />
         </SimpleGrid>
+        <CheckField label="縁を立体的にする" value={!!e.bevel} onChange={set('bevel')} />
       </Section>
     </>
   )

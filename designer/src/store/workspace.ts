@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { api } from '../api/client'
-import { emptyDesign, sampleDesign } from '../model/presets'
+import { emptyDesign } from '../model/presets'
+import { sampleDesign } from '../model/sample'
 import type { Design, DialogSummary, Meta } from '../model/types'
 import { bake } from '../render/bake'
 import { isDirty, load, markSaved, useEditor } from './editor'

@@ -31,6 +31,8 @@ export interface DesignElement {
   radius?: number
   stroke?: string | null
   strokeWidth?: number
+  /** 左上を明るく、右下を暗くして、バニラのボタンのように見せる */
+  bevel?: boolean
   // box / live
   text?: string
   color?: string

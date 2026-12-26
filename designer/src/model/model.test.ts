@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { normalize, placeOnScreen, snapHeight, snapWidth } from './geometry'
 import { advance, layoutLive } from './metrics'
 import { emptyDesign } from './presets'
+import { ICONS } from './icons'
 import { groupLayers } from './layers'
+import { sampleDesign } from './sample'
 import type { DesignElement } from './types'
 
 const el = (id: string, rest: Partial<DesignElement> = {}): DesignElement => ({
@@ -55,4 +57,25 @@ it('ホバー表示はホバー元ごとにまとめ、常に表示する画像�
   expect(groups.map((g) => [g.hover, g.members.map((m) => m.id)])).toEqual([
     [undefined, ['a', 'b']], ['a', ['h1', 'h3']], ['b', ['h2']],
   ])
+})
+
+describe('見本', () => {
+  it('アイコンは 16×16 で、色の指定漏れがない', () => {
+    for (const { rows, colors } of Object.values(ICONS)) {
+      expect(rows.map((r) => r.length)).toEqual(Array(16).fill(16))
+      expect([...rows.join('')].filter((c) => c !== '.' && !(c in colors))).toEqual([])
+    }
+  })
+  it('要素がキャンバスに収まり、参照先がそろっている', () => {
+    const d = sampleDesign('a')
+    const ids = new Set(d.elements.map((e) => e.id))
+    expect(ids.size).toBe(d.elements.length)
+    for (const e of d.elements) {
+      expect(e).toEqual(normalize(e))
+      expect(e.x >= 0 && e.y >= 0 && e.x + e.w <= d.width && e.y + e.h <= d.height).toBe(true)
+      if (e.hoverOf) expect(ids.has(e.hoverOf)).toBe(true)
+      if (e.src) expect(d.images[e.src]).toBeDefined()
+    }
+    expect(placeOnScreen(d, { w: 480, h: 270 })).toMatchObject({ scrolls: false, tooWide: false })
+  })
 })

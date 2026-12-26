@@ -34,22 +34,40 @@ function drawText(ctx: Ctx, e: DesignElement) {
   const inset = (e.strokeWidth ?? 0) + (e.fill || e.stroke ? 3 : 0)
   ctx.font = fontSpec(e)
   ctx.textBaseline = 'alphabetic'
-  ctx.textAlign = e.align ?? 'center'
   const lines = wrap(ctx, e.text, Math.max(1, e.w - inset * 2))
-  const x = e.align === 'left' ? e.x + inset : e.align === 'right' ? e.x + e.w - inset : e.x + e.w / 2
+  // ドット文字がにじまないよう、書き始めを画像の画素に揃える
+  const scale = ctx.getTransform().a
+  const snap = (v: number) => Math.round(v * scale) / scale
+  const free = (line: string) => e.w - inset * 2 - ctx.measureText(line).width
+  const start = { left: 0, center: 0.5, right: 1 }[e.align ?? 'center']
   const height = lines.length * lineHeight
   const top =
     e.valign === 'top' ? e.y + inset : e.valign === 'bottom' ? e.y + e.h - inset - height : e.y + (e.h - height) / 2
   lines.forEach((line, i) => {
-    const y = top + i * lineHeight + lineHeight / 2 + size * 0.36
+    const x = snap(e.x + inset + free(line) * start)
+    const y = snap(top + i * lineHeight + lineHeight / 2 + size * 0.36)
     if (e.shadow) {
-      const offset = Math.max(1, size / 12)
+      const offset = snap(size / 16)
       ctx.fillStyle = 'rgba(0,0,0,.55)'
       ctx.fillText(line, x + offset, y + offset)
     }
     ctx.fillStyle = e.color ?? '#ffffff'
     ctx.fillText(line, x, y)
   })
+}
+
+/** 枠のすぐ内側に、1px の明るい線（左上）と暗い線（右下）を引く。 */
+function drawBevel(ctx: Ctx, e: DesignElement, inset: number) {
+  const x = e.x + inset
+  const y = e.y + inset
+  const w = e.w - inset * 2
+  const h = e.h - inset * 2
+  ctx.fillStyle = 'rgba(255,255,255,.28)'
+  ctx.fillRect(x, y, w, 1)
+  ctx.fillRect(x, y + 1, 1, h - 2)
+  ctx.fillStyle = 'rgba(0,0,0,.35)'
+  ctx.fillRect(x, y + h - 1, w, 1)
+  ctx.fillRect(x + w - 1, y + 1, 1, h - 2)
 }
 
 function drawElement(ctx: Ctx, d: Design, e: DesignElement) {
@@ -75,6 +93,7 @@ function drawElement(ctx: Ctx, d: Design, e: DesignElement) {
       ctx.strokeStyle = e.stroke
       ctx.stroke()
     }
+    if (e.bevel) drawBevel(ctx, e, sw)
     ctx.beginPath()
     ctx.rect(e.x, e.y, e.w, e.h)
     ctx.clip()
