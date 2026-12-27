@@ -13,7 +13,7 @@ You make a dialog from two things:
 
 `scripts/dialog.py` checks the design, makes preview images, and packages it. It does not draw anything.
 `scripts/skin.py` draws a player skin as frames, for the few cases that a `figure` element does not cover.
-`args`, animation and figures need version 0.2.0 or later of the plugin; everything else works with any version.
+`args`, animation, figures and lists need version 0.2.0 or later of the plugin; everything else works with any version.
 The scripts need Python 3.9 or later and Pillow 10.1 or later. No Minecraft server is needed.
 Paths here are relative to the folder of this file.
 
@@ -91,6 +91,8 @@ The preview shows figures standing still, and a gray figure for skins that depen
 Do not bake items into the background. Put `action` on the item's own image; use a `hotspot` only when the click area should be larger than the picture or cover several images.
 
 **Tabs and pages.** Let the dialog open itself with `"args": { "tab": "weapons" }`, and show each part with `when` comparing `{arg:tab}`. The argument is empty when the dialog is first opened, so let an empty `tab` stand for the first tab: compare with `""`, and pass `"tab": ""` to go back to it. If the tabs share little, make one dialog per tab instead.
+
+**Shop or other list from a plugin.** If the user writes the plugin that has the items, draw one card and repeat it with `lists`; see "Lists filled by a plugin" in [reference.md](reference.md). The plugin fills in names, prices and icons, and handles the clicks. Tell the user the list key, the image set, the `{item:...}` names and the event names that you used. If there is no such plugin, make each item an element of its own instead.
 
 **Different players, different content.** Use `when` with a permission, or compare values. Preview each case with `--permission` and `--set`.
 

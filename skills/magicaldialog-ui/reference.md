@@ -73,6 +73,27 @@ The target must be an image, figure or hotspot without its own `hoverOf`. Hover 
 
 **`tooltip`**: a vanilla tooltip in MiniMessage format. It is replaced by hover images if the element has any, and Bedrock does not show it. Clients that do not support hover images show the tooltip, so give both.
 
+## Lists filled by a plugin
+
+Lists only show something if a plugin on the server fills them through the MagicalDialog API. Without one, all cells stay empty. Needs version 0.2.0 or later.
+
+```json
+"lists": [{ "key": "item", "columns": 4, "rows": 2, "dx": 68, "dy": 63 }],
+"elements": [
+  { "id": "card", "type": "image", "src": "card.png", "x": 10, "y": 25, "list": "item", "action": { "type": "event", "value": "buy" } },
+  { "id": "icon", "type": "picture", "set": "icons", "picture": "{item:id}", "x": 34, "y": 28, "w": 16, "h": 16, "list": "item" },
+  { "id": "name", "type": "live", "text": "{item:name}", "x": 12, "y": 49, "w": 60, "h": 9, "list": "item" }
+]
+```
+
+- Draw one cell, the top left one. Every element with `"list": "item"` is repeated in all cells. `dx` and `dy` are the distances between cells. With live text, `dy` must be a multiple of 9.
+- Cells without an item are hidden. Items that do not fit go to the next page. Hide the arrows on the first and last page by comparing `{page:item}` with `1` and `{pages:item}`.
+- An element with `hoverOf` must be in the same list as its target.
+- At most 64 cells. All cells together may have 512 elements and 256 images. Put parts that are always shown together next to each other in the design, and they become one image.
+
+**`picture`**: one of the images that a plugin registered under the name `set`. `picture` names the image. It keeps its proportions, and is drawn in front of all images. It cannot have `hoverOf`.
+Preview with `--pictures FOLDER --set item:id=sword`, which shows `sword.png` from that folder in every cell.
+
 ## Actions
 
 `{ "type": ..., "value": ..., "close": true }`. `close` closes the dialog after the click. Its default is `false`, so the dialog stays open. It is not needed for `open` and `close`.
@@ -84,7 +105,8 @@ The target must be an image, figure or hotspot without its own `hoverOf`. Hover 
 | `close` | Not used |
 | `url` | Link starting with `https://` or `http://` |
 | `copy` | Text to copy |
-| `event` | Name passed to other plugins through `DialogActionEvent` |
+| `event` | Name that another plugin handles |
+| `next`, `previous` | Key of a list. Turns its page |
 | `console` | Command run by the console. Off by default on servers |
 
 `open` can pass values. The dialog that opens reads them as `{arg:name}`. A name that already exists is replaced.
@@ -99,6 +121,7 @@ These work in live text, tooltips, action values and conditions:
 
 - `{player}` `{uuid}` `{world}` `{online}` `{max}` `{level}` `{health}` `{ping}` `{x}` `{y}` `{z}`
 - `{arg:name}`: given by `args` of an `open` action, by `/magicaldialog open shop Steve tab=weapons` (needs admin permission), or by another plugin
+- `{item:name}`: value of the item in a list cell, only inside a list. `{page:key}`, `{pages:key}` and `{count:key}` are the page, the number of pages and the number of items of a list, and work everywhere
 - `{input:key}`: value of a vanilla input, only in actions of vanilla buttons
 - `%name%`: PlaceholderAPI, if installed
 
@@ -136,6 +159,7 @@ Optional: `width`, `initial`. Buttons also take `width` and `tooltip`.
 | --- | --- |
 | `--set NAME=VALUE` | Sample value, such as `--set player=Alex` |
 | `--permission NAME` | Show what players with this permission see |
+| `--pictures FOLDER` | Sample PNG files for `picture` elements, by name |
 | `--font FILE` | Font for live text. The default has no Japanese and similar scripts; those show as boxes in the preview only |
 
 Animated images show their first frame in `hovers.png`. All frames are in `frames-<id>.png`, and `moving-<id>.gif` plays them.
