@@ -4,8 +4,11 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.IntBuffer;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import me.f0reach.magicaldialog.core.design.Design;
 import me.f0reach.magicaldialog.core.design.InvalidDesignException;
 import me.f0reach.magicaldialog.core.message.Text;
@@ -29,7 +32,16 @@ final class GlyphSheet {
     private final Design design;
     private final Key font;
     private final JsonArray providers = new JsonArray();
+    /** 一覧の枠のように、同じ絵を何か所にも出すことがある。画像も文字も、同じものは使い回す。 */
+    private final Map<Pixels, String> files = new HashMap<>();
+    private final Map<Definition, Character> characters = new HashMap<>();
     private char next = FIRST;
+
+    private record Pixels(IntBuffer argb, int width) {
+    }
+
+    private record Definition(String file, int height, int ascent) {
+    }
 
     GlyphSheet(final ResourcePack pack, final Design design) {
         this.pack = pack;
@@ -165,12 +177,25 @@ final class GlyphSheet {
 
     private char define(final BufferedImage image, final int height, final int ascent)
         throws IOException, InvalidDesignException {
+        final int w = image.getWidth();
+        final Pixels pixels =
+            new Pixels(IntBuffer.wrap(image.getRGB(0, 0, w, image.getHeight(), null, 0, w)), w);
+        String name = files.get(pixels);
+        if (name == null) {
+            name = "font/" + design.id() + "/" + Integer.toHexString(next) + ".png";
+            files.put(pixels, name);
+            pack.put("assets/" + PackBuilder.NAMESPACE + "/textures/" + name, Images.encode(image));
+        }
+        final Definition definition = new Definition(name, height, ascent);
+        final Character known = characters.get(definition);
+        if (known != null) {
+            return known;
+        }
         if (next > LAST) {
             throw new InvalidDesignException(Text.TOO_MANY_GLYPHS.of());
         }
         final char character = next++;
-        final String name = "font/" + design.id() + "/" + Integer.toHexString(character) + ".png";
-        pack.put("assets/" + PackBuilder.NAMESPACE + "/textures/" + name, Images.encode(image));
+        characters.put(definition, character);
         final JsonArray chars = new JsonArray();
         chars.add(String.valueOf(character));
         final JsonObject provider = new JsonObject();

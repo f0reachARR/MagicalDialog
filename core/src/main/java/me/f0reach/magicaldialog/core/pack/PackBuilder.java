@@ -25,11 +25,17 @@ public final class PackBuilder {
     private final ResourcePack pack = new ResourcePack();
     private final FigureTable figures = new FigureTable();
     private final boolean hoverEffects;
+    private final PictureSets pictures;
     private boolean usesHover;
 
-    /** @param hoverEffects false なら、ホバー表示のレイヤーとシェーダーをパックに入れない */
     public PackBuilder(final boolean hoverEffects) {
+        this(hoverEffects, PictureSets.EMPTY);
+    }
+
+    /** @param hoverEffects false なら、ホバー表示のレイヤーとシェーダーをパックに入れない */
+    public PackBuilder(final boolean hoverEffects, final PictureSets pictures) {
         this.hoverEffects = hoverEffects;
+        this.pictures = pictures;
         final JsonArray providers = new JsonArray();
         providers.add(Spaces.provider());
         for (final String id : List.of("space", "default", "unifont")) {
@@ -46,7 +52,8 @@ public final class PackBuilder {
         byte[] read(String key) throws IOException;
     }
 
-    public CompiledDialog add(final Design design, final LayerSource source) throws IOException, InvalidDesignException {
+    public CompiledDialog add(final Design raw, final LayerSource source) throws IOException, InvalidDesignException {
+        final Design design = raw.expanded();
         final GlyphSheet sheet = new GlyphSheet(pack, design);
         final List<CompiledDialog.Layer<Glyph>> layers = new ArrayList<>();
         final Map<String, List<CompiledDialog.Layer<HoverTile>>> hovers = new LinkedHashMap<>();
@@ -84,7 +91,21 @@ public final class PackBuilder {
                 hits.put(element.id(), sheet.hit(element));
             }
         }
-        return new CompiledDialog(design, sheet.finish(), List.copyOf(layers), hovers, hits, skins, sprites);
+        final Map<String, Map<String, List<Glyph>>> pictureGlyphs = new HashMap<>();
+        for (final Design.Element e : design.elements()) {
+            if (e.isPicture()) {
+                final Map<String, List<Glyph>> glyphs = new HashMap<>();
+                for (final String name : pictures.names(e.set())) {
+                    final BufferedImage image =
+                        pictures.fitted(e.set(), name, e.w() * design.scale(), e.h() * design.scale());
+                    glyphs.put(name,
+                        sheet.image(new Design.Layer(e.id(), e.x(), e.y(), e.w(), e.h(), null, null), image));
+                }
+                pictureGlyphs.put(e.id(), glyphs);
+            }
+        }
+        return new CompiledDialog(
+            design, sheet.finish(), List.copyOf(layers), hovers, hits, skins, sprites, pictureGlyphs);
     }
 
     public byte[] build() {

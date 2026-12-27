@@ -8,4 +8,9 @@ import java.util.function.UnaryOperator;
  */
 public interface RenderContext extends UnaryOperator<String> {
     boolean hasPermission(String permission);
+
+    /** 一覧の枠の中で使う値。枠に入れるものがなければ null */
+    default RenderContext cell(final String list, final int index) {
+        return null;
+    }
 }

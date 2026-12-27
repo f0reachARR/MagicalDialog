@@ -10,7 +10,10 @@ public enum ActionType {
     @SerializedName("close") CLOSE(false),
     @SerializedName("url") URL(true),
     @SerializedName("copy") COPY(true),
-    @SerializedName("event") EVENT(true);
+    @SerializedName("event") EVENT(true),
+    /** 一覧のページをめくる。値は一覧の名前 */
+    @SerializedName("next") NEXT(true),
+    @SerializedName("previous") PREVIOUS(true);
 
     private final boolean needsValue;
 
