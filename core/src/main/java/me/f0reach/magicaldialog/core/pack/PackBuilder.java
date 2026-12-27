@@ -51,7 +51,7 @@ public final class PackBuilder {
                 layers.add(new CompiledDialog.Layer<>(layer.element(), sheet.image(layer, image)));
             } else if (hoverEffects) {
                 hovers.computeIfAbsent(layer.hover(), id -> new ArrayList<>())
-                    .add(new CompiledDialog.Layer<>(layer.element(), sheet.hover(layer, image)));
+                    .add(new CompiledDialog.Layer<>(layer.element(), layer.isAnimated() ? sheet.animation(layer, image) : sheet.hover(layer, image)));
                 usesHover = true;
             }
         }

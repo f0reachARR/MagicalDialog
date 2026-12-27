@@ -172,7 +172,26 @@ public record Design(
      *
      * @param element この要素の表示条件に従う。無条件なら null
      * @param hover   この要素にカーソルが乗っている間だけ表示する。常に表示するなら null
+     * @param frames  コマ数。2 以上なら、画像は高さ h のコマを縦に並べたもの
+     * @param frameTicks 1 コマを見せるティック数
      */
-    public record Layer(String key, int x, int y, int w, int h, String element, String hover) {
+    public record Layer(
+        String key, int x, int y, int w, int h, String element, String hover, int frames, int frameTicks
+    ) {
+        public Layer {
+            frames = frames == 0 ? 1 : frames;
+            frameTicks = frameTicks == 0 ? 2 : frameTicks;
+        }
+
+        public Layer(
+            final String key, final int x, final int y, final int w, final int h,
+            final String element, final String hover
+        ) {
+            this(key, x, y, w, h, element, hover, 1, 0);
+        }
+
+        public boolean isAnimated() {
+            return frames > 1;
+        }
     }
 }

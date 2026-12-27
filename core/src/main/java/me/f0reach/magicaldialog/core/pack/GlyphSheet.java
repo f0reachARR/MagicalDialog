@@ -109,6 +109,42 @@ final class GlyphSheet {
         return tiles;
     }
 
+    /** 縦に並んだコマを、キャンバス上の区画ごとに、なるべく少ない枚数へ敷き詰める。 */
+    List<HoverTile> animation(final Design.Layer layer, final BufferedImage strip)
+        throws IOException, InvalidDesignException {
+        final int scale = design.scale();
+        final int tileW = HoverTile.TEXTURE / scale;
+        final int tileH = AnimationTile.USABLE_HEIGHT / scale;
+        final int color = AnimationTile.color(scale, design.contentHeight());
+        final List<HoverTile> tiles = new ArrayList<>();
+        for (int ty = 0; ty < layer.h(); ty += tileH) {
+            for (int tx = 0; tx < layer.w(); tx += tileW) {
+                final int w = Math.min(tileW, layer.w() - tx);
+                final int h = Math.min(tileH, layer.h() - ty);
+                final int columns = tileW / w;
+                final int perSheet = columns * (tileH / h);
+                for (int first = 0; first < layer.frames(); first += perSheet) {
+                    final int count = Math.min(perSheet, layer.frames() - first);
+                    final BufferedImage sheet =
+                        new BufferedImage(HoverTile.TEXTURE, HoverTile.TEXTURE, BufferedImage.TYPE_INT_ARGB);
+                    for (int i = 0; i < count; i++) {
+                        final int[] pixels = strip.getRGB(tx * scale, ((first + i) * layer.h() + ty) * scale,
+                            w * scale, h * scale, null, 0, w * scale);
+                        sheet.setRGB(i % columns * w * scale, i / columns * h * scale,
+                            w * scale, h * scale, pixels, 0, w * scale);
+                    }
+                    if (Images.isBlank(sheet.getRGB(0, 0, sheet.getWidth(), sheet.getHeight(), null, 0, sheet.getWidth()))) {
+                        continue;
+                    }
+                    AnimationTile.describe(sheet, layer.x() + tx - design.width() / 2, layer.y() + ty, w, h,
+                        layer.frameTicks(), first, count, layer.frames());
+                    tiles.add(new HoverTile(define(sheet, 8, 7), color));
+                }
+            }
+        }
+        return tiles;
+    }
+
     /**
      * 送り幅は、不透明度が 0 でない右端の列から決まる。描画時に捨てられる不透明度 1/255 の点を
      * markerColumn に置き、絵柄に関係なく送り幅を固定する。

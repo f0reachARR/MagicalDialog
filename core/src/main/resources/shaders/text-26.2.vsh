@@ -7,7 +7,11 @@
 
 #moj_import <minecraft:dynamictransforms.glsl>
 #moj_import <minecraft:projection.glsl>
+#moj_import <minecraft:globals.glsl>
 #moj_import <magicaldialog:hover.glsl>
+#moj_import <magicaldialog:animation.glsl>
+
+uniform sampler2D Sampler0;
 
 in vec3 Position;
 in vec4 Color;
@@ -38,7 +42,8 @@ void main() {
     texCoord0 = UV0;
 
     vec2 hoverPosition;
-    if (magicaldialog_hover(Color, UV0, ProjMat, hoverPosition)) {
+    if (magicaldialog_hover(Color, UV0, ProjMat, hoverPosition)
+        || magicaldialog_animation(Color, texCoord0, ProjMat, Sampler0, GameTime, hoverPosition)) {
         gl_Position = ProjMat * ModelViewMat * vec4(hoverPosition, Position.z, 1.0);
         vertexColor = vec4(1.0);
     }

@@ -29,7 +29,9 @@ public final class HoverShader {
             entry.addProperty("directory", version.overlayDirectory());
             entries.add(entry);
         }
-        pack.resource("assets/" + PackBuilder.NAMESPACE + "/shaders/include/hover.glsl", "/shaders/hover.glsl");
+        for (final String file : new String[] {"hover.glsl", "animation.glsl"}) {
+            pack.resource("assets/" + PackBuilder.NAMESPACE + "/shaders/include/" + file, "/shaders/" + file);
+        }
         final byte[] blank;
         try {
             blank = Images.encode(new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB));

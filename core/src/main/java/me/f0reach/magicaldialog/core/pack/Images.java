@@ -24,7 +24,7 @@ final class Images {
         final ImageReader reader = ImageIO.getImageReadersByFormatName("png").next();
         try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(png))) {
             reader.setInput(in);
-            if (reader.getWidth(0) != layer.w() * scale || reader.getHeight(0) != layer.h() * scale) {
+            if (reader.getWidth(0) != layer.w() * scale || reader.getHeight(0) != layer.h() * scale * layer.frames()) {
                 throw new InvalidDesignException(Text.BAD_IMAGE_SIZE.of(layer.key()));
             }
             return reader.read(0);

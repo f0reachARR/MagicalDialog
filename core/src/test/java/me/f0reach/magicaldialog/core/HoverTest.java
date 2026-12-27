@@ -119,6 +119,56 @@ final class HoverTest {
             actual.getRGB(0, 0, w * scale, h * scale, null, 0, w * scale));
     }
 
+    /** animation.glsl と同じ計算で、各コマをキャンバス座標の画素に戻す。 */
+    @ParameterizedTest
+    @CsvSource({"300, 215, 4, 70, 130, 5", "300, 215, 2, 64, 100, 16", "1024, 512, 1, 300, 300, 3", "60, 26, 4, 7, 5, 64"})
+    void everyFrameLandsWhereTheLayerWasDrawn(
+        final int w, final int h, final int scale, final int lw, final int lh, final int frames
+    ) throws Exception {
+        final int x = w - lw;
+        final int y = h - lh;
+        final byte[] strip = png(lw * scale, lh * scale * frames);
+        final PackBuilder pack = new PackBuilder(true);
+        final CompiledDialog dialog = pack.add(
+            design(w, h, scale, new Design.Layer("l0", x, y, lw, lh, null, "a", frames, 3)), key -> strip);
+        final BufferedImage expected = ImageIO.read(new ByteArrayInputStream(strip));
+        final BufferedImage actual = new BufferedImage(lw * scale, lh * scale * frames, BufferedImage.TYPE_INT_ARGB);
+        final Map<String, byte[]> files = new ClientSimulator(pack.build()).files();
+        for (final HoverTile tile : dialog.hovers().get("a").getFirst().glyphs()) {
+            assertEquals(0x8A5, tile.color() >> 12);
+            assertEquals(scale, (tile.color() >> 10 & 3) + 1);
+            assertEquals(h + 10, tile.color() & 1023);
+            final BufferedImage sheet = ImageIO.read(new ByteArrayInputStream(files.get(
+                "assets/magicaldialog/textures/font/test/" + Integer.toHexString(tile.character()) + ".png")));
+            assertEquals(1, sheet.getRGB(0, 255) >>> 24);
+            final int place = sheet.getRGB(0, 255) & 0xFFFFFF;
+            final int size = sheet.getRGB(1, 255) & 0xFFFFFF;
+            final int range = sheet.getRGB(2, 255) & 0xFFFFFF;
+            assertEquals(3, (size & 255) + 1);
+            assertEquals(frames, range & 255);
+            final int cw = ((size >> 16) + 1) * scale;
+            final int ch = ((size >> 8 & 255) + 1) * scale;
+            final int left = ((place >> 9) - 512 + w / 2 - x) * scale;
+            final int top = ((place & 511) - y) * scale;
+            for (int i = 0; i < (range >> 8 & 255); i++) {
+                final int columns = 256 / cw;
+                actual.createGraphics().drawImage(
+                    sheet.getSubimage(i % columns * cw, i / columns * ch, cw, ch),
+                    left, top + ((range >> 16) + i) * lh * scale, null);
+            }
+        }
+        final int width = expected.getWidth();
+        assertArrayEquals(
+            expected.getRGB(0, 0, width, expected.getHeight(), null, 0, width),
+            actual.getRGB(0, 0, width, expected.getHeight(), null, 0, width));
+    }
+
+    @Test
+    void onlyHoverLayersCanBeAnimated() {
+        final Design still = design(300, 215, 1, new Design.Layer("l0", 0, 0, 40, 20, null, null, 4, 2));
+        assertThrows(InvalidDesignException.class, () -> DesignValidator.validate(still, false));
+    }
+
     @Test
     void overlayReplacesTheTooltipOnlyForSupportedClients() throws Exception {
         final CompiledDialog dialog = new PackBuilder(true).add(

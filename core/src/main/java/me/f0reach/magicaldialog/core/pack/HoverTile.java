@@ -13,7 +13,7 @@ public record HoverTile(char character, int color) {
     static final int CENTER_COLUMN = 8;
     /** 赤の上位 4 ビット。名前付きの色は 0、5、A、F、その影は 0、1、2、3 なので重ならない。 */
     private static final int MARKER = 0x9;
-    private static final int MAX_CONTENT = 1023;
+    static final int MAX_CONTENT = 1023;
 
     static int tileSize(final int scale) {
         return TEXTURE / scale;

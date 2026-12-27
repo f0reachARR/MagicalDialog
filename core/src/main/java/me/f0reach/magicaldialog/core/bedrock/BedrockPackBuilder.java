@@ -158,7 +158,7 @@ public final class BedrockPackBuilder {
         final JsonArray controls = new JsonArray();
         for (int i = 0; i < textures.size(); i++) {
             final Design.Layer layer = design.layers().get(i);
-            final JsonObject image = image(textures.get(i), layer, 0, 0, i + 1);
+            final JsonObject image = image(textures.get(i), layer, design.scale(), 0, 0, i + 1);
             if (layer.hover() == null) {
                 when(image, conditions(form, layer.element()));
                 controls.add(named("image" + i, image));
@@ -238,7 +238,8 @@ public final class BedrockPackBuilder {
         for (int i = 0; i < textures.size(); i++) {
             final Design.Layer layer = form.design().layers().get(i);
             if (element.id().equals(layer.hover())) {
-                final JsonObject image = image(textures.get(i), layer, element.x(), element.y(), DESCRIPTION_LAYER + i);
+                final JsonObject image = image(textures.get(i), layer, form.design().scale(),
+                    element.x(), element.y(), DESCRIPTION_LAYER + i);
                 when(image, conditions(form, layer.element()));
                 hovers.add(named("image" + i, image));
             }
@@ -280,12 +281,18 @@ public final class BedrockPackBuilder {
     }
 
     private static JsonObject image(
-        final String texture, final Design.Layer layer, final int originX, final int originY, final int z
+        final String texture, final Design.Layer layer, final int scale,
+        final int originX, final int originY, final int z
     ) {
         final JsonObject out = control("image", layer.w(), layer.h());
         place(out, layer.x() - originX, layer.y() - originY, z);
         out.addProperty("texture", texture);
         out.addProperty("keep_ratio", false);
+        if (layer.isAnimated()) {
+            // 統合版ではまだ動かさず、最初のコマだけを出す
+            out.add("uv", array(0, 0));
+            out.add("uv_size", array(layer.w() * scale, layer.h() * scale));
+        }
         // 画像は GUI の 4 倍などで焼いてあるので、縮小表示で文字が欠けないようにする
         out.addProperty("bilinear", true);
         return out;
