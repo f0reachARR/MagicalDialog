@@ -125,14 +125,50 @@ Claude Code のプラグインとしても導入できます。
 
 ## 他のプラグインとの連携
 
-```java
-MagicalDialogPlugin dialogs = JavaPlugin.getPlugin(MagicalDialogPlugin.class);
-dialogs.openDialog(player, "shop", Map.of("tab", "weapons"));
+他のプラグインから、画面の追加、開くたびの値の差し込み、押されたときの処理ができます。
+[`examples/shop`](examples/shop) に、そのまま写して使える小さなショップがあります。
 
-@EventHandler
-void onAction(DialogActionEvent event) { // 動作「プラグインにイベントを送る」
-    if (event.getAction().equals("buy_sword")) { /* ... */ }
-}
+```java
+MagicalDialog dialogs = MagicalDialog.get();
+
+// 起動時：見た目と画像。リソースパックに入る
+dialogs.register(this, DialogDesign.fromResources(this, "dialogs/shop"));
+dialogs.registerImages(this, "icons", Map.of("sword", swordPng, "apple", applePng));
+
+// 値段、名前、在庫は、画面を描くたびに読む。パックは変わらない
+dialogs.bind(this, "shop", DialogBehavior.builder()
+    .args(view -> Map.of("balance", balance(view.player())))
+    .list("item", ItemList.of(
+        view -> shop.itemsFor(view.player()),
+        item -> Map.of("id", item.id(), "name", item.name(), "price", item.price())
+    ).on("buy", (click, item) -> shop.buy(click.player(), item)))
+    .build());
+
+dialogs.open(player, "shop").thenAccept(result -> { /* SHOWN、PACK_DECLINED など */ });
+```
+
+- **見た目**：デザイナーで商品を 1 つ分だけ描き、ダイアログの設定で一覧を追加して、各要素の「一覧の枠ごとに繰り返す」で選びます。できたら `plugins/MagicalDialog/dialogs` のフォルダーを jar に入れます。`DialogDesign.builder` でコードから作ることもできます。サーバーの管理者が同じ ID で保存すると、見た目だけがそちらに変わります。
+- **画像**：「差し替える画像」には、登録した画像のうち `{item:id}` などで選んだものが出ます。登録は起動時に済ませてください。後から変えると、Java 版ではパックの再ダウンロード、統合版では入り直しが必要です。
+- **一覧**：枠に入りきらない分は次のページになります。動作「一覧の次のページ」「一覧の前のページ」でめくり、`{page:item}`、`{pages:item}`、`{count:item}` でページ、ページ数、件数を出せます。
+- **クリック**：要素の動作を「プラグインにイベントを送る」にし、その名前を `on` で受け取ります。処理の後は、新しい値で描き直されます。後から終わる処理では、終わったときに `click.refresh()` を呼びます。画面が古いこともあるので、残高などは処理の中で確かめ直してください。
+- **スレッド**：渡した処理はプレイヤーのスレッドで動くので、すぐ終わるようにしてください。API の呼び出しは、どのスレッドからでもできます。
+- `DialogActionEvent` は、プラグインが処理するものも含めて、押されるたびに発火します。
+
+API は、まだ公開の Maven リポジトリにはありません。このリポジトリで `./gradlew :api:publishToMavenLocal` を実行してから、次のように指定します。
+
+```kotlin
+repositories { mavenLocal() }
+dependencies { compileOnly("me.f0reach.magicaldialog:magicaldialog-api:0.2.0") } // 版は gradle.properties と同じ
+```
+
+```yaml
+# paper-plugin.yml。plugin.yml では、代わりに depend: [MagicalDialog] と書く
+dependencies:
+  server:
+    MagicalDialog:
+      load: BEFORE
+      required: true
+      join-classpath: true
 ```
 
 ## 開発
@@ -158,6 +194,7 @@ pnpm install && pnpm test        # 本物の Paper と Geyser を使うテスト
 ### 構成
 
 ```
+api/       他のプラグインが使う型。公開した後は互換性を壊さない
 core/      Bukkit に依存しない処理
   design/    デザインの型、検証、保存
   pack/      リソースパックの生成、版ごとのシェーダー
@@ -171,7 +208,9 @@ plugin/    Paper との接続
   pack/      パックの送信
   bedrock/   Geyser との接続
   web/       HTTP サーバー、API
-  command/ config/ placeholder/ api/
+  integration/ 他のプラグインが登録したものの管理、読み込みの時期
+  command/ config/ placeholder/
+examples/  API の見本。e2e/ でも使う
 skills/    AI にダイアログを作らせる SKILL。配布の定義は .claude-plugin
 e2e/       本物のサーバーを使うテスト
 designer/  Web デザイナー（React、Mantine、zustand）

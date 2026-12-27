@@ -48,6 +48,7 @@ The designer and in-game messages are available in English and Japanese.
 | Panel, text, button, image | Turned into images in your browser, so you can use any font, rounded corners and transparency. |
 | Live text | Filled in by the server each time the dialog opens, and drawn with the in-game font. Moves vertically in steps of 9px. |
 | Click area | An invisible button. Panels and images can also be clickable. |
+| Replaceable image | Picked by another plugin each time the dialog opens, for example an item icon. |
 | Hover element | A panel, text or image shown only while the player points at another element. |
 | Standard inputs and buttons | Vanilla widgets, shown below the canvas. |
 
@@ -56,6 +57,7 @@ You can use these values in live text, tooltips, commands and URLs:
 - `{player}` `{uuid}` `{world}` `{online}` `{max}` `{level}` `{health}` `{ping}` `{x}` `{y}` `{z}`
 - `{arg:name}`: an argument given when the dialog was opened, by a command, another plugin, or an "Open another dialog" action
 - `{input:key}`: the value of a standard input (only in commands of standard buttons)
+- `{item:name}`: a value of the item in a list cell, given by another plugin. See [For developers](#for-developers)
 - `%...%`: PlaceholderAPI
 
 Live text and tooltips also support MiniMessage formatting. Legacy `§` codes are not supported.
@@ -133,14 +135,50 @@ To turn this off, set `bedrock` to `false` in `config.yml`.
 
 ## For developers
 
-```java
-MagicalDialogPlugin dialogs = JavaPlugin.getPlugin(MagicalDialogPlugin.class);
-dialogs.openDialog(player, "shop", Map.of("tab", "weapons"));
+Other plugins can add dialogs, fill them with live data and handle clicks.
+[`examples/shop`](examples/shop) is a small shop that you can copy from.
 
-@EventHandler
-void onAction(DialogActionEvent event) { // the "Send an event to plugins" action
-    if (event.getAction().equals("buy_sword")) { /* ... */ }
-}
+```java
+MagicalDialog dialogs = MagicalDialog.get();
+
+// At startup: the look and the images. They go into the resource pack.
+dialogs.register(this, DialogDesign.fromResources(this, "dialogs/shop"));
+dialogs.registerImages(this, "icons", Map.of("sword", swordPng, "apple", applePng));
+
+// Prices, names and stock are read each time the dialog is drawn. The pack does not change.
+dialogs.bind(this, "shop", DialogBehavior.builder()
+    .args(view -> Map.of("balance", balance(view.player())))
+    .list("item", ItemList.of(
+        view -> shop.itemsFor(view.player()),
+        item -> Map.of("id", item.id(), "name", item.name(), "price", item.price())
+    ).on("buy", (click, item) -> shop.buy(click.player(), item)))
+    .build());
+
+dialogs.open(player, "shop").thenAccept(result -> { /* SHOWN, PACK_DECLINED, ... */ });
+```
+
+- **Design.** Draw one item in the web designer, add a list under the dialog settings, and choose it under "Repeat in each cell". Then copy the folder from `plugins/MagicalDialog/dialogs` into your jar. You can also build a design in code with `DialogDesign.builder`. If a server owner saves a dialog with the same ID, their look is used with your data.
+- **Images.** A "Replaceable image" shows one of the images you registered, such as `{item:id}`. Register them at startup. Later changes make players download the pack again, and Bedrock players have to rejoin.
+- **Lists.** Items that do not fit go to the next page. The actions "Next page" and "Previous page" turn it, and `{page:item}`, `{pages:item}` and `{count:item}` show the page, the number of pages and the number of items.
+- **Clicks.** Give an element the action "Send an event to plugins", and handle its name with `on`. The dialog is drawn again afterwards with fresh data. For work that finishes later, call `click.refresh()` when it is done. Check the balance again in the handler, because the dialog may be out of date.
+- **Threads.** Your functions run on the player's thread, so keep them fast. The methods of the API can be called from any thread.
+- `DialogActionEvent` is fired for every such click, including those that a plugin handles.
+
+The API is not in a public Maven repository yet. Run `./gradlew :api:publishToMavenLocal` in this repository, and then:
+
+```kotlin
+repositories { mavenLocal() }
+dependencies { compileOnly("me.f0reach.magicaldialog:magicaldialog-api:0.2.0") } // the version in gradle.properties
+```
+
+```yaml
+# paper-plugin.yml. With plugin.yml, use "depend: [MagicalDialog]" instead
+dependencies:
+  server:
+    MagicalDialog:
+      load: BEFORE
+      required: true
+      join-classpath: true
 ```
 
 To build the plugin, you need Java 25, Node.js and pnpm. Run `./gradlew build`; the jar is written to `plugin/build/libs`.

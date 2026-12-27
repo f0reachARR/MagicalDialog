@@ -1,6 +1,5 @@
 package me.f0reach.magicaldialog.example;
 
-import static me.f0reach.magicaldialog.api.DesignElement.hotspot;
 import static me.f0reach.magicaldialog.api.DesignElement.image;
 import static me.f0reach.magicaldialog.api.DesignElement.picture;
 import static me.f0reach.magicaldialog.api.DesignElement.text;
@@ -40,15 +39,14 @@ final class ShopDialog {
                 image("glow", 14, 60, 56, 21, Art.glow()).inList(GEMS).onHover("buy"),
                 text("price", 16, 67, 52, 9, "{item:price}").inList(GEMS).align("center"),
 
-                image("back", 12, 155, 24, 22, Art.plate(24, 22, 0xAAAAAA, true)).previousPage(GEMS)
+                image("back", 12, 159, 24, 22, Art.plate(24, 22, 0xAAAAAA, true)).previousPage(GEMS)
                     .whenNotEquals("{page:gems}", "1"),
                 text("back-text", 12, 166, 24, 9, "<").align("center").whenNotEquals("{page:gems}", "1"),
                 text("page", 44, 166, 200, 9, "{page:gems} / {pages:gems}").align("center").color("#404040")
                     .shadow(false),
-                image("next", 252, 155, 24, 22, Art.plate(24, 22, 0xAAAAAA, true)).nextPage(GEMS)
+                image("next", 252, 159, 24, 22, Art.plate(24, 22, 0xAAAAAA, true)).nextPage(GEMS)
                     .whenNotEquals("{page:gems}", "{pages:gems}"),
-                text("next-text", 252, 166, 24, 9, ">").align("center").whenNotEquals("{page:gems}", "{pages:gems}"),
-                hotspot("close", 264, 6, 18, 16).close())
+                text("next-text", 252, 166, 24, 9, ">").align("center").whenNotEquals("{page:gems}", "{pages:gems}"))
             .build();
     }
 }

@@ -10,7 +10,7 @@ const CONFIRM = { yes: 0, no: 1 }
 // examples/shop の画面。押せる要素の後ろに、動的テキストが並ぶ
 const DEMO = { card: (i) => i, buy: (i) => 8 + i, back: 16, next: 17 }
 const demo = ({ texts, images }) => ({
-  balance: texts[20], names: texts.slice(21, 29).filter(Boolean), page: texts[38], images,
+  balance: texts[19], names: texts.slice(20, 28).filter(Boolean), page: texts[37], images,
 })
 const DEMO_CONFIRM = { yes: 0, no: 1 }
 
