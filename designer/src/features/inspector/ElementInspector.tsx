@@ -2,13 +2,14 @@ import { Box, Button, SimpleGrid, Textarea, TextInput } from '@mantine/core'
 import { NumberField, SelectField } from '../../components/fields'
 import { Section } from '../../components/Section'
 import { normalize } from '../../model/geometry'
-import { canBeHovered, isBaked } from '../../model/layers'
+import { canBeHovered, canBeHoverOnly, isBaked } from '../../model/layers'
 import { noAction } from '../../model/presets'
 import type { Design, DesignElement } from '../../model/types'
 import { patchElement, removeElement } from '../../store/editor'
 import { ActionEditor } from './ActionEditor'
 import { BoxFields } from './BoxFields'
 import { ConditionEditor } from './ConditionEditor'
+import { FigureFields } from './FigureFields'
 import { HoverEditor } from './HoverEditor'
 import { ImageFields } from './ImageFields'
 import { LiveFields } from './LiveFields'
@@ -23,7 +24,7 @@ function TimingFields({ design, element, set }: { design: Design; element: Desig
   const triggers = design.elements.filter((e) => e.id !== element.id && canBeHovered(e))
   return (
     <Section title={t.whenShown}>
-      {isBaked(element) && !isTrigger && (
+      {canBeHoverOnly(element) && !isTrigger && (
         <SelectField
           label={t.onlyOnHover}
           value={element.hoverOf ?? ALWAYS}
@@ -67,6 +68,7 @@ export function ElementInspector({ design, element: e }: { design: Design; eleme
 
       {e.type === 'live' && <LiveFields design={design} element={e} set={set} />}
       {e.type === 'box' && <BoxFields design={design} element={e} set={set} />}
+      {e.type === 'figure' && <FigureFields design={design} element={e} set={set} />}
       {e.type === 'image' && <ImageFields design={design} element={e} set={set} />}
 
       {canBeHovered(e) && (

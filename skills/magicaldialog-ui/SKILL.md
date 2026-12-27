@@ -12,8 +12,8 @@ You make a dialog from two things:
 - **A JSON design**: where each image goes, what can be clicked, and text that the server fills in.
 
 `scripts/dialog.py` checks the design, makes preview images, and packages it. It does not draw anything.
-`scripts/skin.py` draws a player skin as a standing or turning figure.
-`args` and animation need version 0.2.0 or later of the plugin; everything else works with any version.
+`scripts/skin.py` draws a player skin as frames, for the few cases that a `figure` element does not cover.
+`args`, animation and figures need version 0.2.0 or later of the plugin; everything else works with any version.
 The scripts need Python 3.9 or later and Pillow 10.1 or later. No Minecraft server is needed.
 Paths here are relative to the folder of this file.
 
@@ -52,8 +52,8 @@ Artwork is copied into `design.json` so that the web designer can edit it. Playe
 
 ## How things stack
 
-Always-visible images, then all live text, then hover images. Inside each group, later elements are in front.
-So an always-visible image can never cover live text, but a hover image can.
+Always-visible images, then always-visible figures, then all live text, then hover images, then hover figures. Inside each group, later elements are in front.
+So an always-visible image can never cover live text or a figure, but a hover image can.
 
 ## Artwork text or live text?
 
@@ -74,14 +74,18 @@ Hover images cover live text and cannot contain any. If an item has a live price
 **Something that moves on hover.** An image with `hoverOf` can play frames; see "Animated image" in [reference.md](reference.md).
 The normal image stays visible underneath, so put an opaque hover image of the whole card between it and the animation, or the still picture shows through. Make the last frame lead back into the first. Keep it calm and small: 16 to 24 frames of one item, not of the whole canvas. At `scale` 4 the frames take four times the space of `scale` 2, which is enough for pixel art.
 
-**Character or skin selection.** Turn skin files into figures, at the real pixel size of the area (GUI size times `scale`):
+**Character or skin selection.** Use `figure` elements: the game itself draws the skin in 3D and turns it smoothly. For each card, add a still figure that is always shown, an opaque hover image of the whole card, and a second figure with `"spin": true` and the same `hoverOf`:
 
-```sh
-python3 scripts/skin.py hero.png --size 176x224 --frames 1 --out hero-still.png
-python3 scripts/skin.py hero.png --size 176x224 --frames 24 --out hero-turn.png
+```json
+{ "id": "hero", "type": "image", "src": "card.png", "x": 20, "y": 40, "action": { "type": "command", "value": "skin hero" } },
+{ "id": "hero-still", "type": "figure", "src": "hero.png", "x": 29, "y": 44, "w": 70, "h": 112 },
+{ "id": "hero-on", "type": "image", "src": "card-on.png", "x": 20, "y": 40, "hoverOf": "hero" },
+{ "id": "hero-turn", "type": "figure", "src": "hero.png", "spin": true, "x": 29, "y": 44, "w": 70, "h": 112, "hoverOf": "hero" }
 ```
 
-Only skins that you have when you make the dialog can be shown. It cannot show the skin of whoever opens it. Use skins that the server owner may redistribute.
+Leave out `src` to show the skin of whoever opens the dialog, for example on a profile page. Skin files go to every player, so use ones that the server owner may redistribute.
+The preview shows figures standing still, and a gray figure for skins that depend on the player.
+`scripts/skin.py` draws a skin as an animated image instead. Use it only for a different angle or size, or to put a picture in front of the skin.
 
 **One image per part.** Export the background, each item, each label or tag, and each button as its own PNG with transparent surroundings. The server owner can then move, replace or remove one part in the web designer. It costs players nothing: images without conditions are merged into one layer when built.
 Do not bake items into the background. Put `action` on the item's own image; use a `hotspot` only when the click area should be larger than the picture or cover several images.

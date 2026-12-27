@@ -53,7 +53,7 @@ export async function prepare(d: Design): Promise<void> {
   }
   await Promise.all(
     d.elements.flatMap((e): Promise<unknown>[] => {
-      if (e.type === 'image' && e.src && d.images[e.src]) return [loadImage(d.images[e.src])]
+      if (e.src && d.images[e.src]) return [loadImage(d.images[e.src])]
       if (e.type === 'box' && e.text) return [document.fonts.load(fontSpec(e), e.text)]
       if (e.type === 'live' && e.text) return [document.fonts.load('8px "DotGothic16"', e.text)]
       return []

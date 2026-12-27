@@ -36,7 +36,7 @@ public final class DialogFactory {
     ) {
         return composer.compose(session.dialog(), context, new CanvasComposer.Interactions(
             element -> click(element.action(), new ClickPayload(session.token(), element.id()), context), overlay,
-            element -> Skins.of(session.dialog().design(), element, player, context)));
+            element -> Skins.of(element, player, context)));
     }
 
     Dialog create(final Session session, final RenderContext context, final Component canvas) {

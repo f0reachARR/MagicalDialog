@@ -5,8 +5,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import me.f0reach.magicaldialog.core.text.Template;
 
 /**
@@ -40,6 +43,12 @@ public record Design(
         layers = layers == null ? List.of() : List.copyOf(layers);
     }
 
+    /** 立体で描く同梱のスキンのキー。同じスキンを使い回していれば 1 つだけ返す。 */
+    public Set<String> skins() {
+        return elements.stream().filter(e -> e.isFigure() && e.skin() != null).map(Element::skin)
+            .collect(Collectors.toCollection(TreeSet::new));
+    }
+
     /** キャンバスの行数。1 行 9px と上下 4px の余白でウィジェットの高さが決まる。 */
     public int rows() {
         return (height - 8) / 9;
@@ -62,7 +71,12 @@ public record Design(
         return elements.stream().anyMatch(e -> element.id().equals(e.hoverOf()));
     }
 
-    /** @param hoverOf この ID の要素にカーソルが乗っている間だけ表示する。常に表示するなら null */
+    /**
+     * @param hoverOf この ID の要素にカーソルが乗っている間だけ表示する。常に表示するなら null
+     * @param skin    立体で描く同梱のスキンのキー。無ければ player のスキンを使う
+     * @param player  スキンを使うプレイヤーの名前。テンプレート。これも無ければ、開いた本人
+     * @param spin    立体を回すか
+     */
     public record Element(
         String id,
         ElementType type,
@@ -77,14 +91,34 @@ public record Design(
         Action action,
         String tooltip,
         Condition when,
-        String hoverOf
+        String hoverOf,
+        String skin,
+        String player,
+        Boolean spin
     ) {
+        public Element(
+            final String id, final ElementType type, final int x, final int y, final int w, final int h,
+            final String text, final String color, final String align, final Boolean shadow, final Action action,
+            final String tooltip, final Condition when, final String hoverOf
+        ) {
+            this(id, type, x, y, w, h, text, color, align, shadow, action, tooltip, when, hoverOf, null, null, null);
+        }
+
         public boolean isLive() {
             return type == ElementType.LIVE;
         }
 
         public boolean isFigure() {
             return type == ElementType.FIGURE;
+        }
+
+        public boolean isSpinning() {
+            return Boolean.TRUE.equals(spin);
+        }
+
+        /** 開いた本人のスキンを使うか。 */
+        public boolean isViewer() {
+            return isFigure() && skin == null && (player == null || player.isBlank());
         }
 
         public boolean hasAction() {

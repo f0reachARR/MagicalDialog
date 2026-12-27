@@ -12,14 +12,20 @@ import net.kyori.adventure.key.Key;
  * @param layers 常に表示するレイヤー（重なり順）
  * @param hovers ホバー元の要素 ID ごとの、ホバー中だけ表示するレイヤー
  * @param hits   要素 ID ごとの透明なクリック領域
+ * @param skins  パックに同梱したスキン
  */
 public record CompiledDialog(
     Design design,
     Key font,
     List<Layer<Glyph>> layers,
     Map<String, List<Layer<HoverTile>>> hovers,
-    Map<String, List<Glyph>> hits
+    Map<String, List<Glyph>> hits,
+    Map<String, PackedSkin> skins
 ) {
+    /** @param texture textures/ と拡張子を除いた場所 */
+    public record PackedSkin(Key texture, boolean slim) {
+    }
+
     /** @param element 表示条件を持つ要素の ID。無条件なら null */
     public record Layer<T>(String element, List<T> glyphs) {
     }

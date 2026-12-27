@@ -10,6 +10,7 @@ import argparse
 import base64
 import io
 import json
+import math
 import re
 import shutil
 import sys
@@ -17,9 +18,12 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
+import skin as figures
+
 PADDING, ROW = 4, 9
 VISIBLE_ALPHA = 26  # the game does not draw pixels below this
 MAX_FRAMES, MAX_FRAME_TICKS, MAX_STRIP_HEIGHT, MAX_LAYER_PIXELS = 64, 20, 32767, 2 * 4096 * 2048
+MAX_FIGURES = 32
 GLYPH_WIDTHS = {}  # ASCII advance in GUI pixels; everything else is 6 unless full width
 for chars, width in [("!',.:;i|", 2), ("`l", 3), ('"()*I[]t{} ', 4), ("<>fk", 5), ("@~", 7)]:
     GLYPH_WIDTHS.update(dict.fromkeys(chars, width))
@@ -27,7 +31,8 @@ for chars, width in [("!',.:;i|", 2), ("`l", 3), ('"()*I[]t{} ', 4), ("<>fk", 5)
 TOP = {"format", "id", "title", "width", "height", "scale", "closeOnEscape", "elements", "inputs", "buttons",
        "buttonColumns", "layers", "images", "fonts"}
 ELEMENT = {"id", "type", "name", "x", "y", "w", "h", "locked", "opacity", "text", "color", "align", "shadow", "src",
-           "fit", "pixelated", "frames", "frameTicks", "action", "tooltip", "when", "hoverOf"}
+           "fit", "pixelated", "frames", "frameTicks", "action", "tooltip", "when", "hoverOf", "player", "spin",
+           "skin"}
 ACTIONS = {"none": False, "command": True, "console": True, "open": True, "close": False, "url": True, "copy": True,
            "event": True}
 INPUT = {"type": "text", "label": "", "width": 200, "initial": "", "maxLength": 32, "lines": 1, "min": 0, "max": 10,
@@ -89,6 +94,34 @@ def load_image(e, design, folder, where):
     return data, image.convert("RGBA")
 
 
+def figure_frame(d, e):
+    """Where the game draws a figure: as large as fits, in the steps that can be sent to the client."""
+    clamp, rounded = lambda v, low, high: min(high, max(low, v)), lambda v: math.floor(v + 0.5)
+    steps = clamp(min(e["h"] // 16, e["w"] // 10), 1, 15)
+    from_center = clamp(rounded((e["x"] + e["w"] / 2 - d["width"] / 2) / 4), -128, 127)
+    top = clamp(rounded((e["y"] + (e["h"] - steps * 16) / 2) / 4), 0, 127)
+    return d["width"] // 2 + from_center * 4 - steps * 5, top * 4, steps * 10, steps * 16
+
+
+def load_figure(e, d, folder, where):
+    """Return (embedded file or None, skin in the 64x64 layout or None, picture for the preview)."""
+    require("src" not in e or "player" not in e, f"{where}: give src or player, not both")
+    require(isinstance(e.get("player", ""), str), f"{where}: player must be a name")
+    require(type(e.get("spin", False)) is bool, f"{where}: spin must be true or false")
+    data = skin = None
+    slim, shown = False, figures.sample_skin()
+    if "src" in e:
+        data, image = load_image(e, d, folder, where)
+        require(image.width == 64 and image.height in (32, 64),
+                f"{where}: {e['src']} is {image.width}x{image.height}px, but a skin is 64x64px, or 64x32px in the old layout")
+        skin, slim = figures.new_layout(image)
+        shown = skin.copy()
+        figures.make_solid(shown)
+    _, _, w, h = figure_frame(d, e)
+    size = (w * d["scale"], h * d["scale"])
+    return data, skin, figures.render(shown, size, math.radians(-25), math.radians(14), slim, 36)
+
+
 def check_animation(e, where):
     """Return the number of frames, after checking everything about them that does not need the image."""
     frames, ticks = e.get("frames", 1), e.get("frameTicks", 2)
@@ -123,7 +156,7 @@ def load(path):
         kind = source.get("type") if isinstance(source, dict) else None
         require(kind != "box", f"{where}: 'box' is drawn by the web designer. Draw it as a PNG and use type 'image'")
         known(source, ELEMENT, where)
-        require(kind in ("image", "live", "hotspot"), f"{where}: type must be image, live or hotspot")
+        require(kind in ("image", "live", "figure", "hotspot"), f"{where}: type must be image, live, figure or hotspot")
         e = {"name": source.get("id"), **source}
         require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", str(e.get("id", ""))), f"{where}: bad id")
         require(e["id"] not in ids, f"{where}: the id is used twice")
@@ -159,6 +192,13 @@ def load(path):
                 art[e["id"], i] = frame
             images[e["src"]] = "data:image/png;base64," + base64.b64encode(data).decode()
             e.update(fit="stretch", pixelated=True)
+        if kind == "figure":
+            data, skin, art[e["id"], 0] = load_figure(e, d, path.parent, where)
+            if data:
+                images[e["src"]] = "data:image/png;base64," + base64.b64encode(data).decode()
+                art[e["id"], "skin"] = skin
+            elif str(e.get("player", "")).strip():
+                warnings.append(f"{where}: a skin chosen by player name is not shown on Bedrock Edition")
         if kind == "live":
             require(str(e.get("text", "")).strip(), f"{where}: a live text needs text")
             row = round((e["y"] - PADDING) / ROW) * ROW + PADDING
@@ -166,7 +206,7 @@ def load(path):
             require(re.fullmatch(r"#[0-9a-fA-F]{6}", e.setdefault("color", "#ffffff")), f"{where}: color must be #rrggbb")
             require(e.setdefault("align", "left") in ("left", "center", "right"), f"{where}: bad align")
             e.setdefault("shadow", True)
-            require("hoverOf" not in e, f"{where}: only images can be shown on hover")
+            require("hoverOf" not in e, f"{where}: only images and figures can be shown on hover")
             require("action" not in e and "tooltip" not in e, f"{where}: put a hotspot over the text instead")
         for key in ("text", "tooltip"):
             require("§" not in str(e.get(key, "")), f"{where}: § codes do not work. Use MiniMessage tags")
@@ -188,6 +228,7 @@ def load(path):
                     f"element {e['id']}: hoverOf must name an image or hotspot that is always shown")
             require("action" not in e and "tooltip" not in e, f"element {e['id']}: a hover image cannot be clicked")
 
+    require(sum(e["type"] == "figure" for e in elements) <= MAX_FIGURES, f"at most {MAX_FIGURES} figures are allowed")
     require(len(d["inputs"]) <= 64 and len(d["buttons"]) <= 64, "at most 64 inputs and 64 buttons are allowed")
     inputs, keys = [], set()
     for index, source in enumerate(d["inputs"]):
@@ -250,6 +291,29 @@ def paste(d, art, elements, frame=0):
         layer.paste(art[e["id"], frame % e.get("frames", 1)], (e["x"] * scale, e["y"] * scale))
         canvas = Image.alpha_composite(canvas, layer)
     return canvas
+
+
+def with_figures(canvas, d, art, elements):
+    """Figures are drawn by the game in front of all images of the same state."""
+    for e in elements:
+        if e["type"] == "figure":
+            x, y, _, _ = figure_frame(d, e)
+            layer = Image.new("RGBA", canvas.size)
+            layer.paste(art[e["id"], 0], (x * d["scale"], y * d["scale"]))
+            canvas = Image.alpha_composite(canvas, layer)
+    return canvas
+
+
+def add_skins(d, art, baked):
+    """Give every skin file a key, once, however many figures use it."""
+    keys = {}
+    for e in d["elements"]:
+        e.pop("skin", None)
+        if (e["id"], "skin") in art:
+            if e["src"] not in keys:
+                keys[e["src"]] = f"s{len(keys)}"
+                baked[keys[e["src"]]] = art[e["id"], "skin"]
+            e["skin"] = keys[e["src"]]
 
 
 def make_layers(d, art):
@@ -378,9 +442,10 @@ def preview(d, art, out, viewer, font_path):
     out.mkdir(parents=True, exist_ok=True)
     scale = d["scale"]
     visible = [e for e in d["elements"] if viewer.sees(e)]
-    shown = lambda hover: [e for e in visible if e["type"] == "image" and e.get("hoverOf") == hover]
+    shown = lambda hover, kind="image": [e for e in visible if e["type"] == kind and e.get("hoverOf") == hover]
     base = Image.new("RGBA", (d["width"] * scale, d["height"] * scale), "#5a6b52")  # stands for the world behind
     base = Image.alpha_composite(base, paste(d, art, shown(None)))
+    base = with_figures(base, d, art, shown(None, "figure"))
     warnings = draw_live(base, d, viewer, font_path)
     if not font_path and any(ord(c) >= 0x2E80 for e in visible if e["type"] == "live" for c in e["text"]):
         warnings.append("live text is drawn as boxes here because the default font lacks its characters. Use --font")
@@ -400,7 +465,8 @@ def preview(d, art, out, viewer, font_path):
         draw.text((x + 2 * scale, y + scale), f"{e['id']}: {action}", "white", label, stroke_width=2, stroke_fill="black")
     files["areas"] = Image.alpha_composite(base, areas)
     for hover in hovers:
-        files[f"hover-{hover}"] = Image.alpha_composite(base, paste(d, art, shown(hover)))
+        covered = Image.alpha_composite(base, paste(d, art, shown(hover)))
+        files[f"hover-{hover}"] = with_figures(covered, d, art, shown(hover, "figure"))
     if hovers:
         columns = min(3, len(hovers))
         cell = (d["width"] * 2 + 8, d["height"] * 2 + 8)
@@ -439,6 +505,7 @@ def build(d, art, out, force):
     require(force or not target.exists(), f"{target} already exists. Someone may have edited it in the web designer. "
             "Use --force to replace it")
     baked = make_layers(d, art)
+    add_skins(d, art, baked)
     if (target / "baked").exists():
         shutil.rmtree(target / "baked")
     (target / "baked").mkdir(parents=True)

@@ -40,6 +40,11 @@ export const PRESETS: { key: string; label: string; make: () => DesignElement }[
     }),
   },
   {
+    key: 'figure',
+    label: t.figure,
+    make: () => ({ id: newId(), type: 'figure', name: t.figure, x: 20, y: 20, w: 70, h: 112 }),
+  },
+  {
     key: 'hotspot',
     label: t.clickArea,
     make: () => ({
