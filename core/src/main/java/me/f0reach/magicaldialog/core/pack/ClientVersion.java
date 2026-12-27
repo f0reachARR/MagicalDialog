@@ -37,8 +37,8 @@ public enum ClientVersion {
         return packFormat;
     }
 
-    String shaderResource() {
-        return "/shaders/text-" + label + ".vsh";
+    String shaderResource(final String stage) {
+        return "/shaders/text-" + label + "." + stage;
     }
 
     String overlayDirectory() {

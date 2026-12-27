@@ -66,7 +66,7 @@ public final class DialogService {
     private void show(final Player player, final CompiledDialog dialog, final Map<String, String> args) {
         final Session session = sessions.create(dialog, args);
         final PlayerContext context = contexts.create(player, session.args(), Map.of());
-        player.showDialog(factory.create(session, context, factory.canvas(session, context,
+        player.showDialog(factory.create(session, context, factory.canvas(session, context, player,
             hoverEffects ? HoverOverlay.forPlayer(player) : null)));
         sessions.put(player.getUniqueId(), session);
     }

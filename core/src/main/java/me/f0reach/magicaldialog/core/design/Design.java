@@ -83,6 +83,10 @@ public record Design(
             return type == ElementType.LIVE;
         }
 
+        public boolean isFigure() {
+            return type == ElementType.FIGURE;
+        }
+
         public boolean hasAction() {
             return action != null && action.type() != ActionType.NONE;
         }

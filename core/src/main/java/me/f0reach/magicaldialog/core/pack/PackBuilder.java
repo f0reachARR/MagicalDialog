@@ -18,6 +18,9 @@ public final class PackBuilder {
     /** 動的テキスト用。Force Unicode Font の設定に影響されないよう、バニラの定義を直接参照する。 */
     public static final Key TEXT_FONT = Key.key(NAMESPACE, "text");
 
+    /** スキンの指定が同梱の画像であることを示す。 */
+    public static final String SKIN_PREFIX = "pack:";
+
     private final ResourcePack pack = new ResourcePack();
     private final boolean hoverEffects;
     private boolean usesHover;
@@ -55,6 +58,15 @@ public final class PackBuilder {
                 usesHover = true;
             }
         }
+        for (final Design.Element element : design.elements()) {
+            if (element.isFigure() && hoverEffects) {
+                usesHover = true;
+                if (element.text() != null && element.text().startsWith(SKIN_PREFIX)) {
+                    final String key = element.text().substring(SKIN_PREFIX.length());
+                    pack.put("assets/" + NAMESPACE + "/textures/" + skin(design, key).value() + ".png", source.read(key));
+                }
+            }
+        }
         final Map<String, List<Glyph>> hits = new LinkedHashMap<>();
         for (final Design.Element element : design.elements()) {
             final boolean interactive =
@@ -64,6 +76,11 @@ public final class PackBuilder {
             }
         }
         return new CompiledDialog(design, sheet.finish(), List.copyOf(layers), hovers, hits);
+    }
+
+    /** パックに同梱したスキンの、textures/ と拡張子を除いた場所。 */
+    public static Key skin(final Design design, final String key) {
+        return Key.key(NAMESPACE, "skin/" + design.id() + "/" + key.toLowerCase(java.util.Locale.ROOT));
     }
 
     public byte[] build() {
