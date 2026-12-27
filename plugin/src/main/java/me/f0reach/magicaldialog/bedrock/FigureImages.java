@@ -14,7 +14,10 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -38,9 +41,16 @@ final class FigureImages {
     private static final int MAX_SKIN_BYTES = 256 * 1024;
     /** 間に合わなければ、そのスキンなしで画面を開く。 */
     private static final long WAIT_SECONDS = 3;
+    /** 出せなかったことを覚えておく時間。開き直すたびに待たせず、問い合わせも繰り返さない。 */
+    private static final long RETRY_SECONDS = 60;
+    /** 1 枚を描くのに全コアを使うので、同時に描いても速くならない。 */
+    private static final int CONCURRENT_DRAWINGS = 2;
 
     private final HostedImages images;
     private final Logger logger;
+    private final Semaphore drawing = new Semaphore(CONCURRENT_DRAWINGS);
+    /** 作っている途中の絵と、最近出せなかった絵。大勢が同時に開いても、同じ絵は 1 回だけ作る。 */
+    private final Map<String, CompletableFuture<String>> pending = new ConcurrentHashMap<>();
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(WAIT_SECONDS)).build();
 
     FigureImages(final HostedImages images, final Logger logger) {
@@ -56,12 +66,37 @@ final class FigureImages {
             if (profile == null) {
                 return CompletableFuture.completedFuture("");
             }
-            final CompletableFuture<String> path = new CompletableFuture<>();
-            Thread.startVirtualThread(() -> path.complete(draw(figure, profile)));
-            return path.completeOnTimeout("", WAIT_SECONDS, TimeUnit.SECONDS);
+            // 待ちきれなくても作業は続け、次に開いたときに使う
+            return path(figure, profile).copy().completeOnTimeout("", WAIT_SECONDS, TimeUnit.SECONDS);
         }).toList();
         return CompletableFuture.allOf(paths.toArray(CompletableFuture[]::new))
             .thenApply(done -> paths.stream().map(CompletableFuture::join).toList());
+    }
+
+    private CompletableFuture<String> path(final BedrockForm.Figure figure, final PlayerProfile profile) {
+        final URL skin = profile.getTextures().getSkin();
+        final String key = figure.size() + " " + (skin == null
+            ? profile.getId() + " " + profile.getName() : skin + " " + profile.getTextures().getSkinModel());
+        final CompletableFuture<String> created = new CompletableFuture<>();
+        final CompletableFuture<String> running = pending.putIfAbsent(key, created);
+        if (running != null) {
+            return running;
+        }
+        Thread.startVirtualThread(() -> {
+            String path = "";
+            try {
+                path = draw(figure, profile);
+            } finally {
+                if (path.isEmpty()) {
+                    CompletableFuture.delayedExecutor(RETRY_SECONDS, TimeUnit.SECONDS)
+                        .execute(() -> pending.remove(key, created));
+                } else {
+                    pending.remove(key, created);
+                }
+                created.complete(path);
+            }
+        });
+        return created;
     }
 
     private String draw(final BedrockForm.Figure figure, final PlayerProfile profile) {
@@ -77,7 +112,13 @@ final class FigureImages {
             final boolean slim = textures.getSkinModel() == PlayerTextures.SkinModel.SLIM;
             final String name = name(url + " " + slim + " " + figure.size());
             if (images.get(name) == null) {
-                images.put(name, figure.png(new SkinImage(SkinImage.decode("skin", download(url)).image(), slim)));
+                final SkinImage skin = new SkinImage(SkinImage.decode("skin", download(url)).image(), slim);
+                drawing.acquire();
+                try {
+                    images.put(name, figure.png(skin));
+                } finally {
+                    drawing.release();
+                }
             }
             return HostedImages.path(name);
         } catch (final InterruptedException e) {
