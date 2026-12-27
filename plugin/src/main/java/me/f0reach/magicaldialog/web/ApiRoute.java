@@ -90,18 +90,21 @@ final class ApiRoute implements Route {
         meta.addProperty("hoverEffects", config.hoverEffects());
         meta.addProperty("bedrock", config.bedrock());
         meta.add("players", names);
+        final JsonArray sets = new JsonArray();
+        library.pictureSets().forEach(sets::add);
+        meta.add("pictureSets", sets);
         Http.json(exchange, 200, meta);
     }
 
     private void list(final HttpExchange exchange) throws IOException {
         final Map<String, CompiledDialog> loaded = library.snapshot().dialogs();
         final JsonArray out = new JsonArray();
-        for (final String id : library.store().ids()) {
+        for (final String id : library.ids()) {
             final CompiledDialog dialog = loaded.get(id);
             final JsonObject item = new JsonObject();
             item.addProperty("id", id);
             item.addProperty("loaded", dialog != null);
-            item.addProperty("modified", library.store().modified(id));
+            item.addProperty("modified", library.modified(id));
             item.addProperty("title", dialog == null ? "" : dialog.design().title());
             out.add(item);
         }

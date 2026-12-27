@@ -128,6 +128,9 @@ final class ListTest {
     void cellsAreFilledFromTheItems() throws Exception {
         final DialogLibrary.Snapshot snapshot = load(SHOP);
         final CompiledDialog dialog = snapshot.dialogs().get("shop");
+        // ページの計算に使うので、並べた後も定義を残す
+        assertEquals(4, dialog.design().list("item").orElseThrow().size());
+        assertEquals(dialog.design(), dialog.design().expanded());
         final List<String> clicks = new ArrayList<>();
         final var message = new CanvasComposer(new LiveTextLayout(FontMetrics.load())).compose(dialog, THREE,
             new CanvasComposer.Interactions((e, context) -> {

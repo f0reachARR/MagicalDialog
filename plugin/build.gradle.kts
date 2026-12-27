@@ -17,6 +17,7 @@ repositories {
 }
 
 dependencies {
+    implementation(project(":api"))
     implementation(project(":core"))
     compileOnly("io.papermc.paper:paper-api:$minecraftVersion.build.135-stable")
     compileOnly("me.clip:placeholderapi:2.12.3") { isTransitive = false }
@@ -87,6 +88,7 @@ tasks {
     }
     jar {
         archiveBaseName.set("MagicalDialog")
+        from(project(":api").sourceSets.main.map { it.output })
         from(project(":core").sourceSets.main.map { it.output })
         from(rootProject.files("LICENSE", "THIRD_PARTY_NOTICES.md")) { into("licenses") }
     }
@@ -106,6 +108,8 @@ tasks {
         minecraftVersion("26.3")
         runDirectory.set(layout.buildDirectory.dir("e2e-server"))
         pluginJars.from(jar.flatMap { it.archiveFile })
+        // 他のプラグインから使えることを確かめる
+        pluginJars.from(project(":examples:shop").tasks.named<Jar>("jar").flatMap { it.archiveFile })
         downloadPlugins.url("https://download.geysermc.org/v2/projects/geyser/versions/2.12.1/builds/1279/downloads/spigot")
         jvmArgs("-Dcom.mojang.eula.agree=true", "-Xmx2G")
         standardInput = System.`in`

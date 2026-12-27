@@ -1,0 +1,11 @@
+name: MagicalDialogShopExample
+version: "1"
+main: me.f0reach.magicaldialog.example.ShopPlugin
+api-version: "26.2"
+description: Example of a shop that uses MagicalDialog
+dependencies:
+  server:
+    MagicalDialog:
+      load: BEFORE
+      required: true
+      join-classpath: true

@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import me.f0reach.magicaldialog.core.pack.CompiledDialog;
 
 /** プレイヤーごとに最後に表示したダイアログを覚える。 */
 final class SessionStore {
@@ -15,10 +14,10 @@ final class SessionStore {
     private final SecureRandom random = new SecureRandom();
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
 
-    Session create(final CompiledDialog dialog, final Map<String, String> args) {
+    String newToken() {
         final byte[] bytes = new byte[TOKEN_BYTES];
         random.nextBytes(bytes);
-        return new Session(HexFormat.of().formatHex(bytes), dialog, args);
+        return HexFormat.of().formatHex(bytes);
     }
 
     void put(final UUID player, final Session session) {
@@ -29,8 +28,9 @@ final class SessionStore {
         return Optional.ofNullable(sessions.get(player)).filter(s -> s.token().equals(token));
     }
 
-    void remove(final UUID player, final Session session) {
-        sessions.remove(player, session);
+    /** 描き直した後のものも含めて、同じ画面なら返す。 */
+    Optional<Session> findScreen(final UUID player, final Object screen) {
+        return Optional.ofNullable(sessions.get(player)).filter(s -> s.screen() == screen);
     }
 
     void remove(final UUID player) {

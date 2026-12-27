@@ -65,7 +65,7 @@ public record Design(
      * 枠に入れるものがあるかは開くときに決まるので、どの枠かは {@link Element#cell()} に残す。
      */
     public Design expanded() {
-        if (lists.isEmpty()) {
+        if (lists.isEmpty() || elements.stream().anyMatch(e -> e.cell() != null)) {
             return this;
         }
         final List<Element> outElements = new ArrayList<>();
@@ -80,7 +80,7 @@ public record Design(
                     grid -> grid.cells().forEach(cell -> outLayers.add(l.at(grid, cell))), () -> outLayers.add(l));
         }
         return new Design(format, id, title, width, height, scale, closeOnEscape, outElements, inputs, buttons,
-            buttonColumns, outLayers);
+            buttonColumns, outLayers, lists);
     }
 
     /** 立体で描く同梱のスキンのキー。同じスキンを使い回していれば 1 つだけ返す。 */

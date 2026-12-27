@@ -5,7 +5,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.player.PlayerEvent;
 
-/** 「イベントを発火」アクションが押されたときに、プレイヤーのスレッドで呼ばれる。 */
+/**
+ * Fired on the player's thread when an element with the action "Send an event to plugins" is clicked,
+ * before the handlers of the {@link DialogBehavior}. Use it to watch dialogs that other plugins handle.
+ */
 public final class DialogActionEvent extends PlayerEvent {
     private static final HandlerList HANDLERS = new HandlerList();
     private final String dialogId;
@@ -28,17 +31,17 @@ public final class DialogActionEvent extends PlayerEvent {
         return dialogId;
     }
 
-    /** デザイナーで指定した値。 */
+    /** The event name set in the design. */
     public String getAction() {
         return action;
     }
 
-    /** ダイアログを開くときに渡した引数。 */
+    /** The arguments that the dialog was opened with. */
     public Map<String, String> getArgs() {
         return args;
     }
 
-    /** 標準ボタンから送られた入力値。プレイヤーが送る値なので、必ず検証すること。 */
+    /** Values of the standard inputs. Players choose them, so always check them. */
     public Map<String, String> getInputs() {
         return inputs;
     }
