@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { notifyError } from '../../components/notify'
-import { bakedElements, figures, frameAt, isAnimated } from '../../model/layers'
+import { bakedElements, figures, frameAt, isAnimated, pictures } from '../../model/layers'
 import type { Design } from '../../model/types'
 import { prepare } from '../../render/assets'
-import { drawLive, drawSkin, surface } from '../../render/draw'
+import { drawLive, drawPicture, drawSkin, surface } from '../../render/draw'
 
 const TICK_MS = 50
 
@@ -45,7 +45,7 @@ function settle({ width, height }: HTMLCanvasElement, scale: number, steps: Step
   return result
 }
 
-/** ゲーム内と同じ順（画像、立体、動的テキスト、ホバー表示）に重ねたプレビュー。 */
+/** ゲーム内と同じ順（画像、開くときに決まる画像、立体、動的テキスト、ホバー表示）に重ねたプレビュー。 */
 export function DesignCanvas({ design, zoom, hover }: { design: Design; zoom: number; hover: string | null }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const dpr = window.devicePixelRatio || 1
@@ -67,6 +67,7 @@ export function DesignCanvas({ design, zoom, hover }: { design: Design; zoom: nu
         figures(design, hoverOf).map((e) => ({ moves: !!e.spin, draw: (to, tick) => drawSkin(to, design, e, tick) }))
       const steps = settle(canvas, k, [
         { moves: false, draw: (to) => stamp(to, surface(design, bakedElements(design))) },
+        { moves: false, draw: (to) => pictures(design).forEach((e) => drawPicture(to, e)) },
         ...skins(),
         { moves: false, draw: (to) => drawLive(to, design) },
         ...(hover ? [{ moves: moving.length > 0, draw: (to: Ctx) => stamp(to, cover) }, ...skins(hover)] : []),

@@ -75,6 +75,15 @@ export const patchDesign = (patch: Partial<Design>, key: string) => update((d) =
 export const patchElement = (id: string, patch: Partial<DesignElement>, key: string) =>
   update((d) => ({ ...d, elements: d.elements.map((e) => (e.id === id ? { ...e, ...patch } : e)) }), key)
 
+/** ホバー表示は、ホバー元と同じ一覧に入れる必要がある。 */
+export const setList = (id: string, list: string | undefined) =>
+  update((d) => ({ ...d, elements: d.elements.map((e) => (e.id === id || e.hoverOf === id ? { ...e, list } : e)) }))
+
+export function setHoverOf(id: string, hoverOf: string | undefined) {
+  const target = get().design?.elements.find((e) => e.id === hoverOf)
+  patchElement(id, { hoverOf, ...(target && { list: target.list }) }, '')
+}
+
 export function addElement(e: DesignElement, rest: Partial<Pick<Design, 'images' | 'fonts'>> = {}) {
   update((d) => ({ ...d, elements: [...d.elements, normalize(e)], images: { ...d.images, ...rest.images }, fonts: { ...d.fonts, ...rest.fonts } }))
   select(e.id)
@@ -108,11 +117,14 @@ export function paste() {
   const { element, image, font } = clipboard
   // 貼り付け先に、同じ名前で中身の違うフォントがあるかもしれない
   const name = font && element.font ? fontName(element.font, font, design.fonts) : element.font
+  // 別のダイアログに貼り付けた場合、ホバー元や一覧が存在しないことがある
+  const target = design.elements.find((e) => e.id === element.hoverOf)
+  const list = target ? target.list : element.list
   addElement(
     {
       ...element,
-      // 別のダイアログに貼り付けた場合、ホバー元が存在しないことがある
-      hoverOf: design.elements.some((e) => e.id === element.hoverOf) ? element.hoverOf : undefined,
+      hoverOf: target?.id,
+      list: design.lists?.some((l) => l.key === list) ? list : undefined,
       font: name, id: newId(), x: element.x + 6, y: element.y + 6, locked: false,
     },
     { images: image && element.src ? { [element.src]: image } : {}, fonts: font && name ? { [name]: font } : {} },

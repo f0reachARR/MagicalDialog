@@ -18,7 +18,7 @@ interface WorkspaceState {
 /** サーバーにあるダイアログの一覧と、サーバーとのやり取り。失敗は例外で伝える。 */
 export const useWorkspace = create<WorkspaceState>()(() => ({
   dialogs: [],
-  meta: { consoleActions: false, hoverEffects: true, bedrock: false, players: [] },
+  meta: { consoleActions: false, hoverEffects: true, bedrock: false, players: [], pictureSets: [] },
   player: null,
   busy: false,
 }))

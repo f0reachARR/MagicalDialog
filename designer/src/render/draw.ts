@@ -136,6 +136,23 @@ export function surface(d: Design, elements: DesignElement[], tick = 0): HTMLCan
   return canvas
 }
 
+/** 開くときに決まる画像の、仮の絵。 */
+export function drawPicture(ctx: Ctx, e: DesignElement) {
+  ctx.save()
+  ctx.fillStyle = 'rgba(255,43,214,.3)'
+  ctx.fillRect(e.x, e.y, e.w, e.h)
+  ctx.strokeStyle = '#ff2bd6'
+  ctx.lineWidth = 1
+  ctx.strokeRect(e.x + 0.5, e.y + 0.5, e.w - 1, e.h - 1)
+  ctx.beginPath()
+  ctx.moveTo(e.x, e.y)
+  ctx.lineTo(e.x + e.w, e.y + e.h)
+  ctx.moveTo(e.x + e.w, e.y)
+  ctx.lineTo(e.x, e.y + e.h)
+  ctx.stroke()
+  ctx.restore()
+}
+
 /** スキンの立体。ゲームの中で描かれるので、画像には焼き込まない。 */
 export function drawSkin(ctx: Ctx, d: Design, e: DesignElement, tick: number) {
   const image = e.src ? decoded.get(d.images[e.src]) : null

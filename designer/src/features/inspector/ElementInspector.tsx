@@ -5,7 +5,7 @@ import { normalize } from '../../model/geometry'
 import { canBeHovered, canBeHoverOnly, isBaked } from '../../model/layers'
 import { noAction } from '../../model/presets'
 import type { Design, DesignElement } from '../../model/types'
-import { patchElement, removeElement } from '../../store/editor'
+import { patchElement, removeElement, setHoverOf, setList } from '../../store/editor'
 import { ActionEditor } from './ActionEditor'
 import { BoxFields } from './BoxFields'
 import { ConditionEditor } from './ConditionEditor'
@@ -13,6 +13,7 @@ import { FigureFields } from './FigureFields'
 import { HoverEditor } from './HoverEditor'
 import { ImageFields } from './ImageFields'
 import { LiveFields } from './LiveFields'
+import { PictureFields } from './PictureFields'
 import type { SetField } from './shared'
 import { t } from '../../i18n'
 
@@ -29,7 +30,15 @@ function TimingFields({ design, element, set }: { design: Design; element: Desig
           label={t.onlyOnHover}
           value={element.hoverOf ?? ALWAYS}
           options={[[ALWAYS, t.hoverNever], ...triggers.map((e) => [e.id, e.name || e.type] as const)]}
-          onChange={(id) => set('hoverOf')(id || undefined)}
+          onChange={(id) => setHoverOf(element.id, id || undefined)}
+        />
+      )}
+      {!!design.lists?.length && !element.hoverOf && (
+        <SelectField
+          label={t.repeatInList}
+          value={element.list ?? ALWAYS}
+          options={[[ALWAYS, t.noList], ...design.lists.map((l) => [l.key, l.key] as const)]}
+          onChange={(list) => setList(element.id, list || undefined)}
         />
       )}
       <ConditionEditor value={element.when} onChange={set('when')} />
@@ -69,6 +78,7 @@ export function ElementInspector({ design, element: e }: { design: Design; eleme
       {e.type === 'live' && <LiveFields design={design} element={e} set={set} />}
       {e.type === 'box' && <BoxFields design={design} element={e} set={set} />}
       {e.type === 'figure' && <FigureFields design={design} element={e} set={set} />}
+      {e.type === 'picture' && <PictureFields design={design} element={e} set={set} />}
       {e.type === 'image' && <ImageFields design={design} element={e} set={set} />}
 
       {canBeHovered(e) && (

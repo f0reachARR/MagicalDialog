@@ -9,6 +9,7 @@ import { useWorkspace } from '../../store/workspace'
 import { ActionEditor } from './ActionEditor'
 import { InputFields } from './InputFields'
 import { ItemList } from './ItemList'
+import { ListFields } from './ListFields'
 import { t } from '../../i18n'
 
 const BEDROCK_NOTE = t.bedrockNote
@@ -33,6 +34,8 @@ export function DialogInspector({ design: d }: { design: Design }) {
         <Hint>{t.resolutionHint}</Hint>
         <CheckField label={t.closeOnEscape} value={d.closeOnEscape} onChange={(closeOnEscape) => patchDesign({ closeOnEscape }, 'esc')} />
       </Section>
+
+      <ListFields design={d} />
 
       <Section title={t.standardInputs}>
         {bedrock && d.inputs.length > 0 && <Hint warn>{BEDROCK_NOTE}</Hint>}

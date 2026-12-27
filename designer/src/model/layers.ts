@@ -8,6 +8,9 @@ export const isClickable = (e: DesignElement) => !!e.action && e.action.type !==
 /** ホバー中だけ表示できる種類か。 */
 export const canBeHoverOnly = (e: DesignElement) => isBaked(e) || e.type === 'figure'
 
+/** 開くときに絵が決まる画像。焼き込んだ画像より手前に描かれる。 */
+export const pictures = (d: Design) => d.elements.filter((e) => e.type === 'picture')
+
 /** ホバー元になれるか。ホバー表示の中にさらにホバーを作ることはできない。 */
 export const canBeHovered = (e: DesignElement) => e.type !== 'live' && !e.hoverOf
 
@@ -52,7 +55,7 @@ export interface LayerGroup {
   members: DesignElement[]
 }
 
-/** 表示条件のない要素が続く間は 1 枚にまとめ、条件付きの要素と動く画像は 1 枚ずつに分ける。ホバー元ごとにも分ける。 */
+/** 表示条件のない要素が続く間は 1 枚にまとめ、条件付きの要素と動く画像は 1 枚ずつに分ける。ホバー元と一覧ごとにも分ける。 */
 export function groupLayers(d: Design): LayerGroup[] {
   const triggers = new Set(d.elements.flatMap((e) => (e.hoverOf ? [e.hoverOf] : [])))
   return [undefined, ...triggers].flatMap((hover) => {
@@ -60,8 +63,9 @@ export function groupLayers(d: Design): LayerGroup[] {
     for (const e of bakedElements(d, hover)) {
       const last = groups.at(-1)
       if (e.when) groups.push({ element: e.id, hover, members: [e] })
-      else if (last && !last.element && !isAnimated(last.members[0]) && !isAnimated(e)) last.members.push(e)
-      else groups.push({ hover, members: [e] })
+      else if (last && !last.members[0].when && last.members[0].list === e.list && !isAnimated(last.members[0]) && !isAnimated(e)) last.members.push(e)
+      // 一覧の画像は、どの枠のものか分かるように、いつも要素を指す
+      else groups.push({ ...(e.list && { element: e.id }), hover, members: [e] })
     }
     return groups
   })
