@@ -147,10 +147,10 @@ dialogs.registerImages(this, "icons", Map.of("sword", swordPng, "apple", applePn
 
 // Prices, names and stock are read each time the dialog is drawn. The pack does not change.
 dialogs.bind(this, "shop", DialogBehavior.builder()
-    .args(view -> Map.of("balance", balance(view.player())))
+    .args(view -> Map.of("balance", String.valueOf(balance(view.player()))))
     .list("item", ItemList.of(
         view -> shop.itemsFor(view.player()),
-        item -> Map.of("id", item.id(), "name", item.name(), "price", item.price())
+        item -> Map.of("id", item.id(), "name", item.name(), "price", String.valueOf(item.price()))
     ).on("buy", (click, item) -> shop.buy(click.player(), item)))
     .build());
 
