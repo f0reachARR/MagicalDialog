@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.logging.Level;
 import me.f0reach.magicaldialog.core.DialogLibrary;
 import me.f0reach.magicaldialog.core.bedrock.BedrockForm;
@@ -13,6 +14,8 @@ import me.f0reach.magicaldialog.core.message.Text;
 import me.f0reach.magicaldialog.dialog.BedrockScreen;
 import me.f0reach.magicaldialog.dialog.Session;
 import me.f0reach.magicaldialog.placeholder.PlayerContext;
+import me.f0reach.magicaldialog.web.HostedImages;
+import me.f0reach.magicaldialog.web.PublicAddress;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.geysermc.geyser.api.GeyserApi;
@@ -28,13 +31,19 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
     private final DialogLibrary library;
     private final Path directory;
     private final FormSender forms = new FormSender();
+    private final FigureImages figures;
+    private final PublicAddress address;
     private volatile Clicks clicks;
     private Prepared prepared;
 
     private record Prepared(String hash, ResourcePack pack) {
     }
 
-    public GeyserScreen(final Plugin plugin, final DialogLibrary library) {
+    public GeyserScreen(
+        final Plugin plugin, final DialogLibrary library, final HostedImages images, final PublicAddress address
+    ) {
+        this.figures = new FigureImages(images, plugin.getLogger());
+        this.address = address;
         this.plugin = plugin;
         this.library = library;
         this.directory = plugin.getDataPath().resolve("bedrock-pack");
@@ -105,7 +114,25 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
         if (connection == null) {
             return;
         }
-        forms.send(connection, form.title(context, selected), form.entries(context),
+        if (form.figures().isEmpty()) {
+            send(connection, player, session, form, context, selected, List.of());
+            return;
+        }
+        final String host = address.urlFor(connection.joinAddress());
+        figures.paths(player, form, context).thenAccept(paths -> player.getScheduler().run(plugin, task -> {
+            // スキンを待つ間に、別の画面を開いたり閉じたりしていることがある
+            if (clicks.isCurrent(player, session)) {
+                send(connection, player, session, form, context, selected,
+                    paths.stream().map(path -> path.isEmpty() ? "" : host + path).toList());
+            }
+        }, null));
+    }
+
+    private void send(
+        final GeyserConnection connection, final Player player, final Session session, final BedrockForm form,
+        final PlayerContext context, final String selected, final List<String> images
+    ) {
+        forms.send(connection, form.title(context, selected), form.entries(context), images,
             index -> player.getScheduler().run(plugin,
                 task -> clicked(player, session, form, context, selected, index), null));
     }

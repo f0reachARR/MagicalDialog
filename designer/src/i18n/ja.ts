@@ -94,7 +94,7 @@ export const ja = {
   replaceSkin: 'スキンの画像を差し替える',
   spin: '回す',
   figureHint: '枠に収まる最大の大きさ（縦横比 8:5）で描かれます。どの画像よりも手前に出ます。人によって変わるスキンは、ここでは見本で表示します。',
-  figurePlayerBedrock: '名前で指定したスキンは、統合版では表示されません。',
+  figureBedrock: '統合版では、開くたびにサーバーから絵を受け取ります。標準のスキンのままの人は表示されません。',
   whenShown: '表示するとき',
   onlyOnHover: 'カーソルが乗ったときだけ表示',
   hoverNever: 'しない',

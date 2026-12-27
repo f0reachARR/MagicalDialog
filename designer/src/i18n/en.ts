@@ -95,7 +95,7 @@ export const en: typeof ja = {
   replaceSkin: 'Replace skin image',
   spin: 'Turn around',
   figureHint: 'Drawn as large as fits, in a 5:8 shape. Always in front of images. Skins that depend on the player are shown here as a placeholder.',
-  figurePlayerBedrock: 'Skins chosen by name are not shown on Bedrock Edition.',
+  figureBedrock: 'Bedrock Edition downloads this skin from the server each time. It is not shown for players with a default skin.',
   whenShown: 'When to show',
   onlyOnHover: 'Only while hovering',
   hoverNever: 'No',

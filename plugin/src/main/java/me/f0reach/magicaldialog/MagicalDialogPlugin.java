@@ -21,6 +21,7 @@ import me.f0reach.magicaldialog.dialog.DialogListener;
 import me.f0reach.magicaldialog.dialog.DialogService;
 import me.f0reach.magicaldialog.pack.PackSender;
 import me.f0reach.magicaldialog.placeholder.PlayerContext;
+import me.f0reach.magicaldialog.web.HostedImages;
 import me.f0reach.magicaldialog.web.PlayerGateway;
 import me.f0reach.magicaldialog.web.PublicAddress;
 import me.f0reach.magicaldialog.web.TokenStore;
@@ -43,17 +44,18 @@ public final class MagicalDialogPlugin extends JavaPlugin {
         final DialogLibrary library = new DialogLibrary(new DesignStore(getDataPath().resolve("dialogs")),
             config.consoleActions(), config.hoverEffects(), config.bedrock(), getLogger());
         final TokenStore tokens = new TokenStore(config.web().tokenLifetime());
+        final HostedImages images = new HostedImages();
         try {
             library.reload();
-            web = new WebServer(config, library, tokens, new Gateway(), getLogger());
+            web = new WebServer(config, library, tokens, new Gateway(), images, getLogger());
         } catch (final IOException e) {
             getLogger().log(Level.SEVERE, Text.CANNOT_START.of().toString(), e);
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
 
-        final BedrockScreen bedrock = config.bedrock() ? connectGeyser(library) : BedrockScreen.NONE;
         final PublicAddress address = new PublicAddress(config.web().publicUrl(), web.port());
+        final BedrockScreen bedrock = config.bedrock() ? connectGeyser(library, images, address) : BedrockScreen.NONE;
         final PackSender packs = new PackSender(this, library, address, config.pack(), bedrock::isBedrock);
         final PlayerContext.Factory contexts = PlayerContext.Factory.detect();
         final CanvasComposer composer = new CanvasComposer(new LiveTextLayout(FontMetrics.load()));
@@ -71,9 +73,11 @@ public final class MagicalDialogPlugin extends JavaPlugin {
     }
 
     /** Geyser が無いときは、その API を参照するクラスを読み込まないよう、呼ばないこと。 */
-    private BedrockScreen connectGeyser(final DialogLibrary library) {
+    private BedrockScreen connectGeyser(
+        final DialogLibrary library, final HostedImages images, final PublicAddress address
+    ) {
         try {
-            return new GeyserScreen(this, library);
+            return new GeyserScreen(this, library, images, address);
         } catch (final RuntimeException | LinkageError e) {
             // Geyser の更新で API が変わっても、Java 版の表示まで止めない
             getLogger().log(Level.WARNING, Text.GEYSER_UNSUPPORTED.of().toString(), e);

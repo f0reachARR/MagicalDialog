@@ -23,13 +23,14 @@ public final class WebServer {
 
     public WebServer(
         final PluginConfig config, final DialogLibrary library, final TokenStore tokens,
-        final PlayerGateway players, final Logger logger
+        final PlayerGateway players, final HostedImages images, final Logger logger
     ) throws IOException {
         this.logger = logger;
         this.server = HttpServer.create(new InetSocketAddress(config.web().bind(), config.web().port()), 0);
         server.setExecutor(executor);
         mount("/", new AssetRoute());
         mount("/pack/", new PackRoute(library));
+        mount(ImageRoute.PREFIX, new ImageRoute(images));
         mount("/api/", new ApiRoute(library, tokens, players, config));
     }
 

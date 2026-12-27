@@ -20,6 +20,8 @@ final class FormSender {
     private final Method title;
     private final Method content;
     private final Method button;
+    private final Method imageButton;
+    private final Object url;
     private final Method onResult;
     private final Method build;
     private final Method clickedButton;
@@ -35,6 +37,9 @@ final class FormSender {
             title = builder.getMethod("title", String.class);
             content = builder.getMethod("content", String.class);
             button = builder.getMethod("button", String.class);
+            final Class<?> type = Class.forName("org.geysermc.cumulus.util.FormImage$Type", true, loader);
+            url = type.getMethod("valueOf", String.class).invoke(null, "URL");
+            imageButton = builder.getMethod("button", String.class, type, String.class);
             onResult = builder.getMethod("validResultHandler", Consumer.class);
             build = builder.getMethod("build");
             clickedButton = Class.forName("org.geysermc.cumulus.response.SimpleFormResponse", true, loader)
@@ -44,14 +49,25 @@ final class FormSender {
         }
     }
 
-    /** @param clicked 押されたボタンの番号。Geyser のスレッドで呼ばれる */
+    /**
+     * @param images  buttons の後ろに並べる画像の URL。空なら画像を付けない
+     * @param clicked 押されたボタンの番号。Geyser のスレッドで呼ばれる
+     */
     void send(
-        final GeyserConnection connection, final String heading, final List<String> buttons, final IntConsumer clicked
+        final GeyserConnection connection, final String heading, final List<String> buttons, final List<String> images,
+        final IntConsumer clicked
     ) {
         final Object builder = call(create, null);
         call(title, builder, heading);
         call(content, builder, "");
         buttons.forEach(text -> call(button, builder, text));
+        for (final String image : images) {
+            if (image.isEmpty()) {
+                call(button, builder, "");
+            } else {
+                call(imageButton, builder, "", url, image);
+            }
+        }
         final Consumer<Object> handler = response -> clicked.accept((int) call(clickedButton, response));
         call(onResult, builder, handler);
         call(send, connection, call(build, builder));

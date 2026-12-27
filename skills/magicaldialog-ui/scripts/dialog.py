@@ -201,8 +201,6 @@ def load(path):
             data = art[e["id"], "skin"] = load_figure(e, d, path.parent, where)
             if data:
                 images[e["src"]] = "data:image/png;base64," + base64.b64encode(data).decode()
-            elif str(e.get("player", "")).strip():
-                warnings.append(f"{where}: a skin chosen by player name is not shown on Bedrock Edition")
         if kind == "live":
             require(str(e.get("text", "")).strip(), f"{where}: a live text needs text")
             row = round((e["y"] - PADDING) / ROW) * ROW + PADDING

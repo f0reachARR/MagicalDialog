@@ -12,30 +12,37 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.profile.PlayerTextures;
 
-/** 立体で描く要素の指定から、クライアントに渡すスキンを決める。 */
-final class Skins {
+/** 立体で描く要素の指定から、使うスキンを決める。 */
+public final class Skins {
     private static final int DEFAULT_SKINS = 18;
 
     private Skins() {
     }
 
-    /** @return 名前がプレイヤー名として正しくなければ null */
-    static CanvasComposer.Skin of(final Design.Element element, final Player viewer, final RenderContext context) {
+    /** @return 名前がプレイヤー名として正しくなければ null。オフラインの人の ID とスキンは、まだ入っていない */
+    public static PlayerProfile profile(final Design.Element element, final Player viewer, final RenderContext context) {
         if (element.isViewer()) {
-            return of(viewer.getPlayerProfile());
+            return viewer.getPlayerProfile();
         }
         final String name = Template.plain(element.player(), context);
         if (name.isEmpty() || !PlayerHeadObjectContents.isValidName(name)) {
             return null;
         }
         final Player online = Bukkit.getPlayerExact(name);
-        if (online != null) {
-            return of(online.getPlayerProfile());
+        return online != null ? online.getPlayerProfile() : Bukkit.createProfile(name);
+    }
+
+    /** @return 名前がプレイヤー名として正しくなければ null */
+    static CanvasComposer.Skin of(final Design.Element element, final Player viewer, final RenderContext context) {
+        final PlayerProfile profile = profile(element, viewer, context);
+        if (profile == null) {
+            return null;
         }
         // 画面を開くのを待たせないよう、手元に情報がなければクライアントに調べてもらう。腕の太さは分からない。
-        final PlayerProfile known = Bukkit.createProfile(name);
-        return known.completeFromCache() && known.hasTextures()
-            ? of(known) : new CanvasComposer.Skin(ObjectContents.playerHead(name), false);
+        if (profile.getId() == null && !(profile.completeFromCache() && profile.hasTextures())) {
+            return new CanvasComposer.Skin(ObjectContents.playerHead(profile.getName()), false);
+        }
+        return of(profile);
     }
 
     private static CanvasComposer.Skin of(final PlayerProfile profile) {
