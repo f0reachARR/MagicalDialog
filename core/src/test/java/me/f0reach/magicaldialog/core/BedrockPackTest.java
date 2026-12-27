@@ -70,7 +70,7 @@ final class BedrockPackTest {
             new Design.Layer("hover", 150, 50, 40, 20, null, "b")));
     }
 
-    private static BedrockPack build(final Design... designs) throws IOException {
+    private static BedrockPack build(final Design... designs) throws Exception {
         final BedrockPackBuilder builder = new BedrockPackBuilder();
         for (final Design design : designs) {
             builder.add(design, key -> key.getBytes(StandardCharsets.UTF_8));
@@ -129,7 +129,7 @@ final class BedrockPackTest {
     }
 
     @Test
-    void entriesMatchTheIndexesInThePack() throws IOException {
+    void entriesMatchTheIndexesInThePack() throws Exception {
         final BedrockPack pack = build(design("t"));
         final BedrockForm form = pack.forms().get("test");
         final JsonObject screen = screen(json(files(pack), "ui/magicaldialog.json"));
@@ -143,7 +143,7 @@ final class BedrockPackTest {
     }
 
     @Test
-    void hoverImageIsPlacedRelativeToItsButton() throws IOException {
+    void hoverImageIsPlacedRelativeToItsButton() throws Exception {
         final JsonObject screen = screen(json(files(build(design("t"))), "ui/magicaldialog.json"));
         final JsonObject button = child(child(child(screen, "button1"), "cell"), "content");
         assertEquals("[90,40]", child(child(button, "hover"), "image2").get("offset").toString());
@@ -152,7 +152,7 @@ final class BedrockPackTest {
     }
 
     @Test
-    void animationFramesAreLaidOutSideBySide() throws IOException {
+    void animationFramesAreLaidOutSideBySide() throws Exception {
         // 横に並べると 4096 を超えるので、1 コマを 126x63 に縮める。左右に 1px ずつ隙間が付く
         final Design.Layer layer = new Design.Layer("l0", 0, 0, 160, 80, null, "a", 32, 2);
         final Design design = new Design(1, "test", "", 200, 107, 1, true, List.of(
@@ -188,7 +188,7 @@ final class BedrockPackTest {
     }
 
     @Test
-    void thinLinesSurviveShrinking() throws IOException {
+    void thinLinesSurviveShrinking() throws Exception {
         // 704x896 のコマを 168 px 幅まで縮める。8 px おきの線は、どの列でも均等な灰色になるはず
         final BufferedImage strip = new BufferedImage(704, 896 * 24, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < strip.getHeight(); y++) {
@@ -215,7 +215,7 @@ final class BedrockPackTest {
     }
 
     @Test
-    void titleControlsWhatIsVisible() throws IOException {
+    void titleControlsWhatIsVisible() throws Exception {
         final BedrockPack pack = build(design("t"));
         final BedrockForm form = pack.forms().get("test");
         final JsonObject screen = screen(json(files(pack), "ui/magicaldialog.json"));
@@ -234,7 +234,7 @@ final class BedrockPackTest {
     }
 
     @Test
-    void changedDesignGetsAnotherMarkerAndPackVersion() throws IOException {
+    void changedDesignGetsAnotherMarkerAndPackVersion() throws Exception {
         final BedrockPack one = build(design("t"));
         final BedrockPack two = build(design("u"));
         assertNotEquals(one.forms().get("test").marker(), two.forms().get("test").marker());
@@ -244,7 +244,7 @@ final class BedrockPackTest {
     }
 
     @Test
-    void textFormatIsRestartedAtEveryChange() throws IOException {
+    void textFormatIsRestartedAtEveryChange() throws Exception {
         final Design design = new Design(1, "test", "", 200, 107, 1, true, List.of(
             element("t", ElementType.LIVE, 0, 0, "<b>A</b><red>B</red><u><st>C</st></u> <b><i>D", null, null, null)),
             List.of(), List.of(), 1, List.of());
@@ -252,7 +252,7 @@ final class BedrockPackTest {
     }
 
     @Test
-    void laterButtonsAreOnTopAndDescriptionsAboveAll() throws IOException {
+    void laterButtonsAreOnTopAndDescriptionsAboveAll() throws Exception {
         final JsonObject screen = screen(json(files(build(design("t"))), "ui/magicaldialog.json"));
         final int first = child(screen, "button0").get("layer").getAsInt();
         final int second = child(screen, "button1").get("layer").getAsInt();
@@ -261,7 +261,7 @@ final class BedrockPackTest {
     }
 
     @Test
-    void closeButtonIsAddedUnlessOneIsAlwaysVisible() throws IOException {
+    void closeButtonIsAddedUnlessOneIsAlwaysVisible() throws Exception {
         final Design.Action close = new Design.Action(ActionType.CLOSE, "", true);
         final Design.Condition vip = new Design.Condition(ConditionType.PERMISSION, "vip", null);
         for (final Design.Condition when : new Design.Condition[] {vip, null}) {
@@ -273,7 +273,7 @@ final class BedrockPackTest {
     }
 
     @Test
-    void definitionsAvoidWhatTheClientRejects() throws IOException {
+    void definitionsAvoidWhatTheClientRejects() throws Exception {
         final BedrockPack pack = build(design("t"));
         final Map<String, byte[]> files = files(pack);
         final String standard = json(files, "ui/server_form.json").getAsJsonObject("long_form").toString();

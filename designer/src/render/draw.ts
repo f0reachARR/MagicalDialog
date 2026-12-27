@@ -1,8 +1,11 @@
 import { PADDING, ROW } from '../model/geometry'
-import { frameAt } from '../model/layers'
+import { figureFrame } from '../model/figure'
+import { figures, frameAt } from '../model/layers'
 import { layoutLive } from '../model/metrics'
 import type { Design, DesignElement } from '../model/types'
 import { decoded, fontSpec } from './assets'
+import { drawFigure } from './figure'
+import { sampleSkin, toSkin } from './skins'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -131,6 +134,14 @@ export function surface(d: Design, elements: DesignElement[], tick = 0): HTMLCan
   ctx.scale(d.scale, d.scale)
   for (const e of elements) drawElement(ctx, d, e, tick)
   return canvas
+}
+
+/** スキンの立体。ゲームの中で描かれるので、画像には焼き込まない。 */
+export function drawFigures(ctx: Ctx, d: Design, hoverOf: string | undefined, tick: number) {
+  for (const e of figures(d, hoverOf)) {
+    const skin = e.src ? toSkin(decoded.get(d.images[e.src])) : sampleSkin()
+    if (skin) drawFigure(ctx, figureFrame(d, e), skin, !!e.spin, tick)
+  }
 }
 
 /** 動的テキストの見本。文字の形は近似だが、送り幅と折り返しはゲーム内と一致する。 */

@@ -1,7 +1,8 @@
 import { DEFAULT_FRAME_TICKS, groupLayers, isAnimated } from '../model/layers'
 import type { Design, Layer } from '../model/types'
-import { prepare } from './assets'
+import { decoded, prepare } from './assets'
 import { surface } from './draw'
+import { toSkin } from './skins'
 
 /** 描画が残っている範囲を GUI ピクセル単位で求める。空なら null。 */
 function bounds(canvas: HTMLCanvasElement, scale: number) {
@@ -66,12 +67,25 @@ export async function bake(d: Design): Promise<{ design: Design; baked: Record<s
       ...(frames > 1 && { frames, frameTicks }),
     })
   }
+  // 同じ画像を使う立体が複数あっても、スキンは 1 枚だけ渡す
+  const skins = new Map<string, string>()
+  const elements = d.elements.map(({ skin: _, ...e }) => {
+    if (e.type !== 'figure' || !e.src) return e
+    let key = skins.get(e.src)
+    const skin = toSkin(decoded.get(d.images[e.src]))
+    if (!key && skin) {
+      key = `s${skins.size}`
+      skins.set(e.src, key)
+      baked[key] = skin.canvas.toDataURL('image/png')
+    }
+    return { ...e, skin: key }
+  })
   const usedImages = new Set(d.elements.map((e) => e.src))
   const usedFonts = new Set(d.elements.map((e) => e.font))
   const keep = (all: Record<string, string>, used: Set<string | undefined>) =>
     Object.fromEntries(Object.entries(all).filter(([key]) => used.has(key)))
   return {
-    design: { ...d, layers, images: keep(d.images, usedImages), fonts: keep(d.fonts, usedFonts) },
+    design: { ...d, elements, layers, images: keep(d.images, usedImages), fonts: keep(d.fonts, usedFonts) },
     baked,
   }
 }

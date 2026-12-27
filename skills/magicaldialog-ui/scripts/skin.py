@@ -32,10 +32,15 @@ def read_skin(path):
     skin = skin.convert("RGBA")
     if skin.width % 64 or skin.height not in (skin.width, skin.width // 2):
         sys.exit(f"error: {path} is {skin.width}x{skin.height}px. A skin is 64x64px, or 64x32px in the old layout")
+    skin, slim = new_layout(skin)
+    make_solid(skin)
+    return skin, slim
+
+
+def new_layout(skin):
+    """Return an RGBA skin in the square layout, and whether its arms are slim."""
     if skin.height == skin.width:
-        slim = is_slim(skin)
-        make_solid(skin)
-        return skin, slim
+        return skin, is_slim(skin)
     # Old layout: the left limbs are mirrored from the right ones, and an opaque hat area means no hat
     k = skin.width // 64
     out = Image.new("RGBA", (skin.width, skin.width))
@@ -49,8 +54,19 @@ def read_skin(path):
                                  (12, 12, 4, 4, 12)):
             face = skin.crop(((sx + fx) * k, (sy + fy) * k, (sx + fx + w) * k, (sy + fy + h) * k))
             out.paste(face.transpose(Image.Transpose.FLIP_LEFT_RIGHT), ((tx + gx) * k, (ty + fy) * k))
-    make_solid(out)
     return out, False
+
+
+def sample_skin():
+    """A plain figure that stands for a player whose skin is not known yet."""
+    skin = Image.new("RGBA", (64, 64))
+    for color, *boxes in (("#c3c8d1", (0, 0, 32, 16), (40, 16, 56, 32), (32, 48, 48, 64)),
+                          ("#8791a3", (16, 16, 40, 32)), ("#5d6678", (0, 16, 16, 32), (16, 48, 32, 64)),
+                          ("#a9b0bd", (8, 0, 16, 8), (40, 20, 56, 24), (32, 52, 48, 56)),
+                          ("#2f3542", (9, 12, 11, 13), (13, 12, 15, 13))):
+        for box in boxes:
+            skin.paste(color, box)
+    return skin
 
 
 def make_solid(skin):
@@ -116,12 +132,13 @@ def draw_box(canvas, skin, corner, size, center, grow, unit, view, inside):
             e / det, -b / det, (b * oy - e * ox) / det, -c / det, a / det, (c * ox - a * oy) / det)))
 
 
-def render(skin, size, yaw, pitch, slim):
+def render(skin, size, yaw, pitch, slim, tall=None):
+    """Draw one frame. tall is how many skin pixels fit into the height; by default the figure fills the frame."""
     canvas = Image.new("RGBA", (size[0] * SAMPLES, size[1] * SAMPLES))
     view = (yaw, pitch)
     # Room for every direction, so that the figure does not change size while it turns
-    tall = 33 * math.cos(pitch) + 13 * abs(math.sin(pitch)) + 0.5
-    unit = min(canvas.width / 17.5, canvas.height / tall)
+    fitted = 33 * math.cos(pitch) + 13 * abs(math.sin(pitch)) + 0.5
+    unit = canvas.height / tall if tall else min(canvas.width / 17.5, canvas.height / fitted)
     arm = 3 if slim else 4
     arms = [(*RIGHT_ARM[:3], (-4 - arm / 2, 18, 0)), (*LEFT_ARM[:3], (4 + arm / 2, 18, 0))]
     depth = lambda part: rotate((part[3][0], 0, 0), *view)[2]

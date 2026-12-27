@@ -14,7 +14,7 @@ export interface Condition {
   right: string
 }
 
-export type ElementType = 'box' | 'image' | 'live' | 'hotspot'
+export type ElementType = 'box' | 'image' | 'live' | 'figure' | 'hotspot'
 
 /** 座標と大きさは GUI ピクセル（整数）。 */
 export interface DesignElement {
@@ -53,11 +53,17 @@ export interface DesignElement {
   frames?: number
   /** 1 コマを見せるティック数（1 秒 = 20 ティック） */
   frameTicks?: number
+  // figure。src があればその画像、なければ player、それもなければ開いた本人のスキンを使う
+  /** スキンを使うプレイヤーの名前。{player} なども書ける */
+  player?: string
+  spin?: boolean
+  /** 保存するときに決まる、焼き込んだスキンのキー */
+  skin?: string
   // 共通
   action?: Action
   tooltip?: string
   when?: Condition
-  /** この ID の要素にカーソルが乗っている間だけ表示する。box と image だけに指定できる。 */
+  /** この ID の要素にカーソルが乗っている間だけ表示する。live と hotspot には指定できない。 */
   hoverOf?: string
 }
 

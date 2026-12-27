@@ -13,6 +13,8 @@ public final class DesignValidator {
     private static final Pattern INPUT_KEY = Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,63}");
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
 
+    /** 統合版では画像と文字の重なり順の間に収める必要がある。 */
+    private static final int MAX_FIGURES = 32;
     private static final int MAX_FRAMES = 64;
     /** 統合版では、これより遅くできない。 */
     private static final int MAX_FRAME_TICKS = 20;
@@ -45,6 +47,11 @@ public final class DesignValidator {
             check(e.color() == null || !e.isLive() || COLOR.matcher(e.color()).matches(), Text.BAD_COLOR.of(e.id()));
             template(e.isLive() ? e.text() : null, e.id());
             template(e.tooltip(), e.id());
+            if (e.isFigure()) {
+                // リソースパックのパスになるので、大文字は使えない
+                check(e.skin() == null || ID.matcher(e.skin()).matches(), Text.BAD_SKIN.of(e.id()));
+                template(e.player(), e.id());
+            }
             action(e.action(), allowConsole, e.id());
             if (e.when() != null) {
                 check(e.when().type() != null, Text.BAD_CONDITION.of(e.id()));
@@ -57,7 +64,8 @@ public final class DesignValidator {
                     Text.BAD_HOVER_TARGET.of(e.id()));
             }
         }
-        final Set<String> layerKeys = new HashSet<>();
+        check(d.elements().stream().filter(Design.Element::isFigure).count() <= MAX_FIGURES, Text.TOO_MANY_FIGURES.of(MAX_FIGURES));
+        final Set<String> layerKeys = new HashSet<>(d.skins());
         for (final Design.Layer l : d.layers()) {
             check(l != null && l.key() != null && KEY.matcher(l.key()).matches(), Text.BAD_LAYER_KEY.of());
             check(layerKeys.add(l.key()), Text.DUPLICATE_LAYER_KEY.of());

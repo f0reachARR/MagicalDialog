@@ -55,6 +55,31 @@ class SkillTest(unittest.TestCase):
         only_box = {"fill", "fill2", "radius", "stroke", "strokeWidth", "bevel", "font", "size", "bold", "valign"}
         self.assertEqual(dialog.ELEMENT | only_box, set(re.findall(r"^  (\w+)\??:", element, re.M)))
 
+    def test_スキンの立体を置ける(self):
+        skin = Image.new("RGBA", (64, 32), "blue")
+        skin.paste("red", (0, 0, 32, 16))
+        skin.save(self.dir / "s.png")
+        figure = {"type": "figure", "x": 0, "y": 0, "w": 41, "h": 70}
+        path = self.design({**figure, "id": "a", "src": "s.png", "action": {"type": "close"}},
+                           {**figure, "id": "b", "src": "s.png", "hoverOf": "a", "spin": True},
+                           {**figure, "id": "c", "x": 50}, {**figure, "id": "d", "x": 50, "player": "Steve"})
+        d, art, warnings = dialog.load(path)
+        self.assertEqual((2, 4, 40, 64), dialog.figure_frame(d, d["elements"][0]))
+        self.assertTrue(any("Bedrock" in w for w in warnings))
+        built = self.run_script("build", path, "--out", self.dir / "out")
+        self.assertEqual(0, built.returncode, built.stderr)
+        design = json.loads((self.dir / "out/d/design.json").read_text())
+        self.assertEqual(["s0", "s0", None, None], [e.get("skin") for e in design["elements"]])
+        # 古い配置のスキンは、左腕を足した新しい配置にして渡す
+        baked = Image.open(self.dir / "out/d/baked/s0.png")
+        self.assertEqual(((64, 64), (0, 0, 255, 255)), (baked.size, baked.getpixel((37, 53))))
+        shown = self.run_script("preview", path, "--out", self.dir / "p")
+        self.assertEqual(0, shown.returncode, shown.stderr)
+        r, g, b = Image.open(self.dir / "p/normal.png").getpixel((20 * 4, 14 * 4))
+        self.assertTrue(r > 150 and g < 40 and b < 40, (r, g, b))
+        self.assertProblem("64x64", {**figure, "id": "a", "src": "a.png"})
+        self.assertProblem("not both", {**figure, "id": "a", "src": "s.png", "player": "x"})
+
     def test_間違いを理由付きで断る(self):
         image = {"id": "a", "type": "image", "src": "a.png", "x": 0, "y": 0}
         self.assertProblem("nearest: 98", height=100)

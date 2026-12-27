@@ -8,7 +8,7 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 import me.f0reach.magicaldialog.core.design.Design;
 import me.f0reach.magicaldialog.core.pack.CompiledDialog;
-import me.f0reach.magicaldialog.core.pack.FigureSprite;
+import me.f0reach.magicaldialog.core.figure.FigureSprite;
 import me.f0reach.magicaldialog.core.pack.Glyph;
 import me.f0reach.magicaldialog.core.pack.PackBuilder;
 import me.f0reach.magicaldialog.core.pack.Spaces;
@@ -25,6 +25,7 @@ import net.kyori.adventure.text.format.ShadowColor;
 import net.kyori.adventure.text.format.Style;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.object.ObjectContents;
 import net.kyori.adventure.text.object.PlayerHeadObjectContents;
 
 /**
@@ -54,6 +55,7 @@ public final class CanvasComposer {
      *
      * @param click   クリック時の動作。無ければ null を返す
      * @param overlay ホバー表示のタイル列をイベントに包む。シェーダー非対応の相手なら null
+     * @param skin    同梱ではないスキンを、要素の指定から決める。決まらなければ null
      */
     public record Interactions(
         Function<Design.Element, ClickEvent<?>> click,
@@ -92,7 +94,7 @@ public final class CanvasComposer {
             if (row == 0) {
                 visible(dialog.layers(), design, visible).forEach(cursor::glyph);
                 if (interactions.overlay() != null) {
-                    figures(design, null, visible, interactions).forEach(cursor::figure);
+                    figures(dialog, null, visible, interactions).forEach(cursor::figure);
                 }
             }
             for (final PlacedText text : texts.get(row)) {
@@ -134,7 +136,7 @@ public final class CanvasComposer {
             visible(dialog.hovers().getOrDefault(element.id(), List.of()), dialog.design(), visible)
                 .forEach(tile -> tiles.append(Component.text(String.valueOf(tile.character()),
                     imageStyle(dialog.font()).color(TextColor.color(tile.color())))));
-            figures(dialog.design(), element.id(), visible, interactions).forEach(tiles::append);
+            figures(dialog, element.id(), visible, interactions).forEach(tiles::append);
             if (!tiles.children().isEmpty()) {
                 return interactions.overlay().apply(tiles.build());
             }
@@ -144,14 +146,24 @@ public final class CanvasComposer {
 
     /** @param hoverOf この要素にカーソルが乗っている間だけ出すもの。常に出すものなら null */
     private static Stream<Component> figures(
-        final Design design, final String hoverOf, final Predicate<Design.Element> visible,
+        final CompiledDialog dialog, final String hoverOf, final Predicate<Design.Element> visible,
         final Interactions interactions
     ) {
+        final Design design = dialog.design();
         return design.elements().stream()
             .filter(e -> e.isFigure() && Objects.equals(e.hoverOf(), hoverOf) && visible.test(e))
-            .flatMap(e -> Stream.ofNullable(interactions.skin().apply(e))
-                .map(skin -> Component.object(skin.head()).style(Style.style(TextColor.color(FigureSprite.HIDDEN))
+            // 帽子を含めると四角形が 2 枚になり、同じ立体が二重に描かれる
+            .flatMap(e -> Stream.ofNullable(skin(dialog, e, interactions))
+                .map(skin -> Component.object(skin.head().toBuilder().hat(false).build()).style(Style.style(TextColor.color(FigureSprite.HIDDEN))
                     .shadowColor(ShadowColor.shadowColor(FigureSprite.shadow(design, e, skin.slim()))))));
+    }
+
+    private static Skin skin(final CompiledDialog dialog, final Design.Element e, final Interactions interactions) {
+        if (e.skin() == null) {
+            return interactions.skin().apply(e);
+        }
+        final CompiledDialog.PackedSkin packed = dialog.skins().get(e.skin());
+        return new Skin(ObjectContents.playerHead().texture(packed.texture()).build(), packed.slim());
     }
 
     /** 影を消さないと、透明でない画素の影が右下に 1px ずれて描かれる。 */

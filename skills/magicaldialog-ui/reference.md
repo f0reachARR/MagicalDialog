@@ -48,7 +48,15 @@ An image can have `action`, `tooltip`, or `hoverOf`.
 { "id": "hero-turn", "type": "image", "src": "hero-turn.png", "frames": 24, "frameTicks": 2, "x": 20, "y": 40, "hoverOf": "hero" }
 ```
 
-**`hotspot`**: an invisible area with an `action`, a `tooltip`, or images that point to it with `hoverOf`.
+**`figure`**: a player skin standing in 3D, drawn by the game.
+
+- `src`: a skin file, 64x64px or 64x32px in the old layout. Or `player`: the name of the player whose skin to use, which may contain values such as `{arg:name}`. With neither, it is the player who opens the dialog.
+- `spin`: `true` turns it around, once every 2.4 seconds. Default `false`.
+- `w` and `h` are required. The figure is centered and as large as fits; use sizes such as 70x112 or 50x80, because the height moves in steps of 16 (10 for the width) up to 240, and the position in steps of 4.
+- It may have `action`, `tooltip` or `hoverOf`, like an image. At most 32 in a dialog.
+- Figures are in front of all images of the same state. A `player` skin is not shown on Bedrock. Java clients that do not support hover images show no figures at all, so write the name of the character somewhere.
+
+**`hotspot`**: an invisible area with an `action`, a `tooltip`, or images and figures that point to it with `hoverOf`.
 If areas overlap, the later one wins.
 
 **`live`**: text drawn by the game.
@@ -60,8 +68,8 @@ If areas overlap, the later one wins.
 - MiniMessage tags such as `<gold>`, `<#ffc24a>`, `<bold>` and `<br>` work. `§` codes do not.
 - It cannot be clicked itself. Put a hotspot over it.
 
-**`hoverOf`** (images only): show this image only while the player points at the element with that id.
-The target must be an image or hotspot without its own `hoverOf`. Hover images cannot be clicked.
+**`hoverOf`** (images and figures only): show this only while the player points at the element with that id.
+The target must be an image, figure or hotspot without its own `hoverOf`. Hover images cannot be clicked.
 
 **`tooltip`**: a vanilla tooltip in MiniMessage format. It is replaced by hover images if the element has any, and Bedrock does not show it. Clients that do not support hover images show the tooltip, so give both.
 

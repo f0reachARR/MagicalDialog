@@ -14,15 +14,21 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import me.f0reach.magicaldialog.core.design.ActionType;
 import me.f0reach.magicaldialog.core.design.Design;
+import me.f0reach.magicaldialog.core.design.InvalidDesignException;
+import me.f0reach.magicaldialog.core.figure.FigureRenderer;
+import me.f0reach.magicaldialog.core.figure.FigureSprite;
+import me.f0reach.magicaldialog.core.figure.SkinImage;
 import me.f0reach.magicaldialog.core.pack.PackBuilder;
 import me.f0reach.magicaldialog.core.pack.ResourcePack;
 
@@ -32,7 +38,7 @@ import me.f0reach.magicaldialog.core.pack.ResourcePack;
  */
 public final class BedrockPackBuilder {
     /** 生成する定義を変えたら上げる。目印が変わり、古いパックの相手に新しい番号を送らずに済む。 */
-    private static final int REVISION = 3;
+    private static final int REVISION = 4;
     private static final String UI = "magicaldialog";
     private static final String COLLECTION = "form_buttons";
     private static final UUID PACK_ID = id("bedrock-pack");
@@ -48,6 +54,14 @@ public final class BedrockPackBuilder {
     private static final int GUTTER = 1;
     private static final int TICKS_PER_SECOND = 20;
 
+    /** 立体で描くスキンのコマ。Java 版の一周（48 ティック）と同じ速さになる。 */
+    private static final int FIGURE_FRAMES = 24;
+    private static final int FIGURE_FRAME_TICKS = 2;
+
+    /** 重ねる絵 1 枚。texture が null なら、見ている本人の人形を出す。 */
+    private record Picture(Design.Layer layer, String texture) {
+    }
+
     private final ResourcePack pack = new ResourcePack();
     private final JsonObject screens = new JsonObject();
     private final JsonArray roots = new JsonArray();
@@ -62,7 +76,8 @@ public final class BedrockPackBuilder {
         return design.inputs().isEmpty() && design.buttons().isEmpty();
     }
 
-    public void add(final Design design, final PackBuilder.LayerSource source) throws IOException {
+    public void add(final Design design, final PackBuilder.LayerSource source)
+        throws IOException, InvalidDesignException {
         final MessageDigest digest = digest("SHA-256");
         digest.update((REVISION + design.toString()).getBytes(StandardCharsets.UTF_8));
         final List<byte[]> images = new ArrayList<>();
@@ -71,23 +86,58 @@ public final class BedrockPackBuilder {
             digest.update(png);
             images.add(png);
         }
+        final Map<String, FigureRenderer> skins = new HashMap<>();
+        for (final String key : design.skins()) {
+            final byte[] png = source.read(key);
+            digest.update(png);
+            skins.put(key, new FigureRenderer(SkinImage.decode(key, png)));
+        }
         final int hash = ByteBuffer.wrap(digest.digest()).getInt();
         final BedrockForm form = form(design, BedrockForm.marker(hash));
         final String name = "d" + HexFormat.of().toHexDigits(hash);
-        final List<String> textures = new ArrayList<>();
+        final List<Picture> pictures = new ArrayList<>();
         for (int i = 0; i < images.size(); i++) {
-            textures.add("textures/magicaldialog/" + name + "_" + i);
+            final String texture = "textures/magicaldialog/" + name + "_" + i;
             final Design.Layer layer = design.layers().get(i);
+            pictures.add(new Picture(layer, texture));
             if (layer.isAnimated()) {
-                pack.put(textures.get(i) + ".png", sideBySide(images.get(i), layer, design.scale()));
-                screens.add(animationName(textures.get(i)), animation(layer, design.scale()));
+                pack.put(texture + ".png", sideBySide(images.get(i), layer, design.scale()));
+                screens.add(animationName(texture), animation(layer, design.scale()));
             } else {
-                pack.put(textures.get(i) + ".png", images.get(i));
+                pack.put(texture + ".png", images.get(i));
             }
         }
-        screens.add(name, screen(form, textures));
+        // Java 版と同じく、立体はどの画像よりも手前に出す
+        for (final Design.Element element : design.elements()) {
+            if (element.isFigure()) {
+                figure(design, element, skins.get(element.skin()), "textures/magicaldialog/" + name + "_" + pictures.size())
+                    .ifPresent(pictures::add);
+            }
+        }
+        screens.add(name, screen(form, pictures));
         roots.add(named(name + "@" + UI + "." + name, new JsonObject()));
         forms.put(design.id(), form);
+    }
+
+    /** パックは全員に共通なので、名前で決まるスキンは描けない。 */
+    private Optional<Picture> figure(
+        final Design design, final Design.Element element, final FigureRenderer renderer, final String texture
+    ) throws IOException {
+        final FigureSprite.Frame frame = FigureSprite.frame(design, element);
+        final Design.Layer layer = new Design.Layer(element.id(), frame.x(), frame.y(), frame.w(), frame.h(),
+            element.when() == null ? null : element.id(), element.hoverOf(),
+            element.isSpinning() ? FIGURE_FRAMES : 1, FIGURE_FRAME_TICKS);
+        if (renderer == null) {
+            return element.isViewer() ? Optional.of(new Picture(layer, null)) : Optional.empty();
+        }
+        final ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(renderer.strip(layer.frames(), frameWidth(layer, design.scale()), frameHeight(layer, design.scale()),
+            layer.isAnimated() ? GUTTER : 0), "png", png);
+        pack.put(texture + ".png", png.toByteArray());
+        if (layer.isAnimated()) {
+            screens.add(animationName(texture), animation(layer, design.scale()));
+        }
+        return Optional.of(new Picture(layer, texture));
     }
 
     private static BedrockForm form(final Design design, final String marker) {
@@ -170,12 +220,12 @@ public final class BedrockPackBuilder {
         return out;
     }
 
-    private static JsonObject screen(final BedrockForm form, final List<String> textures) {
+    private static JsonObject screen(final BedrockForm form, final List<Picture> pictures) {
         final Design design = form.design();
         final JsonArray controls = new JsonArray();
-        for (int i = 0; i < textures.size(); i++) {
-            final Design.Layer layer = design.layers().get(i);
-            final JsonObject image = image(textures.get(i), layer, design.scale(), 0, 0, i + 1);
+        for (int i = 0; i < pictures.size(); i++) {
+            final Design.Layer layer = pictures.get(i).layer();
+            final JsonObject image = image(pictures.get(i), design.scale(), 0, 0, i + 1);
             if (layer.hover() == null) {
                 when(image, conditions(form, layer.element()));
                 controls.add(named("image" + i, image));
@@ -198,7 +248,7 @@ public final class BedrockPackBuilder {
         for (int i = 0; i < form.buttons().size(); i++) {
             final Design.Element element = form.buttons().get(i);
             // 重なったときは、Java 版と同じく後に置いた要素を優先する
-            controls.add(named("button" + i, entry(form, element, i, BUTTON_LAYER + i, button(form, element, textures))));
+            controls.add(named("button" + i, entry(form, element, i, BUTTON_LAYER + i, button(form, element, pictures))));
         }
         if (form.buttons().stream().noneMatch(
             e -> e.hasAction() && e.action().type() == ActionType.CLOSE && e.when() == null)) {
@@ -249,13 +299,13 @@ public final class BedrockPackBuilder {
 
     /** 見た目は画像側にあるので、ボタン自体は透明。指している間だけ、離れた場所にも画像を出す。 */
     private static JsonObject button(
-        final BedrockForm form, final Design.Element element, final List<String> textures
+        final BedrockForm form, final Design.Element element, final List<Picture> pictures
     ) {
         final JsonArray hovers = new JsonArray();
-        for (int i = 0; i < textures.size(); i++) {
-            final Design.Layer layer = form.design().layers().get(i);
+        for (int i = 0; i < pictures.size(); i++) {
+            final Design.Layer layer = pictures.get(i).layer();
             if (element.id().equals(layer.hover())) {
-                final JsonObject image = image(textures.get(i), layer, form.design().scale(),
+                final JsonObject image = image(pictures.get(i), form.design().scale(),
                     element.x(), element.y(), DESCRIPTION_LAYER + i);
                 when(image, conditions(form, layer.element()));
                 hovers.add(named("image" + i, image));
@@ -298,9 +348,22 @@ public final class BedrockPackBuilder {
     }
 
     private static JsonObject image(
-        final String texture, final Design.Layer layer, final int scale,
-        final int originX, final int originY, final int z
+        final Picture picture, final int scale, final int originX, final int originY, final int z
     ) {
+        final Design.Layer layer = picture.layer();
+        final String texture = picture.texture();
+        if (texture == null) {
+            final JsonObject doll = control("custom", layer.w(), layer.h());
+            place(doll, layer.x() - originX, layer.y() - originY, z);
+            doll.addProperty("renderer", "paper_doll_renderer");
+            doll.addProperty("camera_tilt_degrees", -10);
+            doll.addProperty("starting_rotation", 25);
+            doll.addProperty("use_selected_skin", false);
+            if (layer.isAnimated()) {
+                doll.addProperty("rotation", "auto");
+            }
+            return doll;
+        }
         final JsonObject out = control("image", layer.w(), layer.h());
         place(out, layer.x() - originX, layer.y() - originY, z);
         out.addProperty("texture", texture);

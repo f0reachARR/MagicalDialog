@@ -2,6 +2,7 @@ import { readDataUrl } from '../../components/files'
 import { newId } from '../../model/presets'
 import type { DesignElement } from '../../model/types'
 import { decoded, fontName } from '../../render/assets'
+import { isSkinSize } from '../../render/skins'
 import { addElement, update } from '../../store/editor'
 import { t } from '../../i18n'
 
@@ -57,6 +58,21 @@ export async function importImage(file: File, replace?: string) {
     },
     { images: { [key]: url } },
   )
+}
+
+/** スキンの画像を取り込み、指定した要素に使う。 */
+export async function importSkin(file: File, element: string) {
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error(t.notAnImage(file.name))
+  })
+  if (!isSkinSize(bitmap)) throw new Error(t.notASkin(file.name))
+  const url = await readDataUrl(file)
+  const key = newId()
+  update((d) => ({
+    ...d,
+    images: { ...d.images, [key]: url },
+    elements: d.elements.map((e) => (e.id === element ? { ...e, src: key, player: undefined } : e)),
+  }))
 }
 
 /** フォントを取り込み、指定した要素に使う。 */

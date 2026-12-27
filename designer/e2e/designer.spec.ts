@@ -61,7 +61,7 @@ test('追加できる部品は、どれも初期値のまま保存できる', as
   await button(page, '入力欄を追加').click()
   await button(page, 'ボタンを追加').click()
   await expect(page.getByText('統合版ではグラフィックを出せません')).toHaveCount(2)
-  for (const name of ['パネル', 'テキスト', 'ボタン', '動的テキスト', 'クリック領域']) await button(page, name).click()
+  for (const name of ['パネル', 'テキスト', 'ボタン', '動的テキスト', 'スキンの立体', 'クリック領域']) await button(page, name).click()
   await save(page)
   expect(await loaded(page, 'parts')).toBe(true)
 })
@@ -197,6 +197,46 @@ test('コマを縦に並べた画像を、ホバー中だけ動かせる', async
   await expect(page.getByText('大きすぎて保存できません')).toBeVisible()
 })
 
+test('スキンの立体を出し、同じスキンは 1 枚にまとめて保存できる', async ({ page }, info) => {
+  execFileSync('python3', ['-c', SKINS, info.outputPath('art')])
+  await create(page, '空で作成', 'figure')
+  await button(page, 'スキンの立体').click()
+  const look = () => page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.toDataURL())
+  const [viewer] = [await look()]
+  await page.waitForTimeout(200)
+  expect(await look()).toBe(viewer)
+  const choose = (file: string) => page.locator('aside input[type=file]').setInputFiles(info.outputPath(file))
+  await choose('art/wrong.png')
+  await expect(notice(page, 'スキンではありません')).toBeVisible()
+  await choose('art/old.png')
+  await expect(button(page, 'スキンの画像を差し替える')).toBeVisible()
+  await expect.poll(look).not.toBe(viewer)
+  // 描いた色が実際に出ている（頭は赤、胴は緑）
+  const colors = await page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => {
+    const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+    const seen = { red: 0, green: 0 }
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 100 && data[i + 1] < 40) seen.red++
+      if (data[i + 1] > 60 && data[i] < 40 && data[i + 2] < 40) seen.green++
+    }
+    return seen
+  })
+  expect(colors.red).toBeGreaterThan(100)
+  expect(colors.green).toBeGreaterThan(100)
+  await page.getByRole('checkbox', { name: '回す' }).check()
+  const before = await look()
+  await expect.poll(look).not.toBe(before)
+  await page.keyboard.press('Escape')
+  await button(page, 'スキンの立体').last().click()
+  await page.keyboard.press('Control+c')
+  await page.keyboard.press('Control+v')
+  await save(page)
+  expect(await loaded(page, 'figure')).toBe(true)
+  const headers = { Authorization: `Bearer ${await token(page)}` }
+  const design = await (await page.request.get('/api/dialogs/figure', { headers })).json()
+  expect(design.elements.map((e: { skin: string; spin: boolean }) => [e.skin, e.spin])).toEqual([['s0', true], ['s0', true]])
+})
+
 test('開く先のダイアログに値を渡せる', async ({ page }) => {
   await create(page, '空で作成', 'shop')
   await button(page, 'クリック領域').click()
@@ -212,6 +252,20 @@ test('開く先のダイアログに値を渡せる', async ({ page }) => {
   await button(page, '保存').click()
   await expect(notice(page, '渡す値の名前には')).toContainText('「クリック領域」')
 })
+
+/** 古い配置のスキンと、スキンではない画像 */
+const SKINS = `
+import sys
+from pathlib import Path
+from PIL import Image
+out = Path(sys.argv[1])
+out.mkdir(parents=True)
+skin = Image.new('RGBA', (64, 32), 'blue')
+skin.paste('red', (0, 0, 32, 16))
+skin.paste('lime', (16, 16, 40, 32))
+skin.save(out / 'old.png')
+skin.resize((50, 50)).save(out / 'wrong.png')
+`
 
 /** 3 コマの、動く絵が付いたダイアログ */
 const MOVING = `
@@ -301,7 +355,7 @@ test.describe('英語のブラウザー', () => {
     await button(page, 'Add input').click()
     await button(page, 'Add button').click()
     // 上の追加ボタンと、下に残った削除ボタンなどの両方を含む状態で調べる
-    for (const name of ['Panel', 'Text', 'Button', 'Live text', 'Click area']) {
+    for (const name of ['Panel', 'Text', 'Button', 'Live text', 'Skin figure', 'Click area']) {
       await page.locator('header').getByRole('button', { name, exact: true }).click()
       await english()
     }

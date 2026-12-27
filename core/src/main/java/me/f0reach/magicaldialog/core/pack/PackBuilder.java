@@ -5,11 +5,13 @@ import com.google.gson.JsonObject;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import me.f0reach.magicaldialog.core.design.Design;
 import me.f0reach.magicaldialog.core.design.InvalidDesignException;
+import me.f0reach.magicaldialog.core.figure.SkinImage;
 import net.kyori.adventure.key.Key;
 
 /** 全ダイアログを 1 つのリソースパックにまとめる。 */
@@ -17,9 +19,6 @@ public final class PackBuilder {
     public static final String NAMESPACE = "magicaldialog";
     /** 動的テキスト用。Force Unicode Font の設定に影響されないよう、バニラの定義を直接参照する。 */
     public static final Key TEXT_FONT = Key.key(NAMESPACE, "text");
-
-    /** スキンの指定が同梱の画像であることを示す。 */
-    public static final String SKIN_PREFIX = "pack:";
 
     private final ResourcePack pack = new ResourcePack();
     private final boolean hoverEffects;
@@ -59,12 +58,15 @@ public final class PackBuilder {
             }
         }
         for (final Design.Element element : design.elements()) {
-            if (element.isFigure() && hoverEffects) {
-                usesHover = true;
-                if (element.text() != null && element.text().startsWith(SKIN_PREFIX)) {
-                    final String key = element.text().substring(SKIN_PREFIX.length());
-                    pack.put("assets/" + NAMESPACE + "/textures/" + skin(design, key).value() + ".png", source.read(key));
-                }
+            usesHover |= hoverEffects && element.isFigure();
+        }
+        final Map<String, CompiledDialog.PackedSkin> skins = new HashMap<>();
+        for (final String key : design.skins()) {
+            final byte[] png = source.read(key);
+            final Key texture = Key.key(NAMESPACE, "skin/" + design.id() + "/" + key);
+            skins.put(key, new CompiledDialog.PackedSkin(texture, SkinImage.decode(key, png).slim()));
+            if (hoverEffects) {
+                pack.put("assets/" + NAMESPACE + "/textures/" + texture.value() + ".png", png);
             }
         }
         final Map<String, List<Glyph>> hits = new LinkedHashMap<>();
@@ -75,12 +77,7 @@ public final class PackBuilder {
                 hits.put(element.id(), sheet.hit(element));
             }
         }
-        return new CompiledDialog(design, sheet.finish(), List.copyOf(layers), hovers, hits);
-    }
-
-    /** パックに同梱したスキンの、textures/ と拡張子を除いた場所。 */
-    public static Key skin(final Design design, final String key) {
-        return Key.key(NAMESPACE, "skin/" + design.id() + "/" + key.toLowerCase(java.util.Locale.ROOT));
+        return new CompiledDialog(design, sheet.finish(), List.copyOf(layers), hovers, hits, skins);
     }
 
     public byte[] build() {

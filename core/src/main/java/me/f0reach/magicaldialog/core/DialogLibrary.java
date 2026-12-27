@@ -119,7 +119,12 @@ public final class DialogLibrary {
                 throw new InvalidDesignException(Text.MISSING_LAYER_IMAGE.of(layer.key()));
             }
         }
-        if (layers.size() != design.layers().size()) {
+        for (final String skin : design.skins()) {
+            if (!layers.containsKey(skin)) {
+                throw new InvalidDesignException(Text.MISSING_LAYER_IMAGE.of(skin));
+            }
+        }
+        if (layers.size() != design.layers().size() + design.skins().size()) {
             throw new InvalidDesignException(Text.EXTRA_LAYER_IMAGE.of());
         }
         if (!expected.equals(ANY_VERSION) && !expected.equals(store.version(id))) {

@@ -59,6 +59,7 @@ val buildDesigner = tasks.register<Exec>("buildDesigner") {
         designerDir.file("tsconfig.json"),
         designerDir.file("postcss.config.cjs"),
         rootProject.layout.projectDirectory.file("core/src/main/resources/font-widths.txt"),
+        rootProject.layout.projectDirectory.file("core/src/main/resources/shaders/figure.glsl"),
     )
     outputs.dir(designerDir.dir("dist"))
 }

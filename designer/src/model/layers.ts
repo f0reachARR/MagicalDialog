@@ -5,10 +5,17 @@ export const isBaked = (e: DesignElement) => e.type === 'box' || e.type === 'ima
 
 export const isClickable = (e: DesignElement) => !!e.action && e.action.type !== 'none'
 
+/** ホバー中だけ表示できる種類か。 */
+export const canBeHoverOnly = (e: DesignElement) => isBaked(e) || e.type === 'figure'
+
 /** ホバー元になれるか。ホバー表示の中にさらにホバーを作ることはできない。 */
 export const canBeHovered = (e: DesignElement) => e.type !== 'live' && !e.hoverOf
 
-/** 常に表示する要素と、hoverOf の要素にカーソルが乗っている間の要素を取り出す。 */
+/** スキンの立体。どの画像よりも手前に描かれる。 */
+export const figures = (d: Design, hoverOf?: string) =>
+  d.elements.filter((e) => e.type === 'figure' && e.hoverOf === hoverOf)
+
+/** 焼き込む要素のうち、常に表示するものと、hoverOf の要素にカーソルが乗っている間の要素を取り出す。 */
 export const bakedElements = (d: Design, hoverOf?: string) =>
   d.elements.filter((e) => isBaked(e) && e.hoverOf === hoverOf)
 
