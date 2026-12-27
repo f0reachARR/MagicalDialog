@@ -45,6 +45,11 @@ export const PRESETS: { key: string; label: string; make: () => DesignElement }[
     make: () => ({ id: newId(), type: 'figure', name: t.figure, x: 20, y: 20, w: 70, h: 112 }),
   },
   {
+    key: 'picture',
+    label: t.picture,
+    make: () => ({ id: newId(), type: 'picture', name: t.picture, x: 20, y: 20, w: 16, h: 16, set: 'icons', picture: '{item:id}' }),
+  },
+  {
     key: 'hotspot',
     label: t.clickArea,
     make: () => ({
@@ -71,11 +76,11 @@ export const emptyDesign = (id: string): Design => ({
 /** ホバー元の外側に付ける枠と、説明を出すパネル。どちらも後から自由に動かせる。 */
 export const hoverFrame = (target: DesignElement): DesignElement =>
   box(t.highlightOf(target.name), target.x, target.y, target.w, target.h, {
-    fill: '#ffc24a2e', stroke: '#ffc24a', strokeWidth: 1, radius: target.radius ?? 0, hoverOf: target.id,
+    fill: '#ffc24a2e', stroke: '#ffc24a', strokeWidth: 1, radius: target.radius ?? 0, hoverOf: target.id, list: target.list,
   })
 
 export const hoverText = (target: DesignElement, x: number, y: number, w: number, h: number, text: string) =>
   label(text, x, y, w, h, {
     name: t.descriptionOf(target.name), size: 8, color: '#f4efe4', fill: '#231f33', stroke: '#0f0c18', strokeWidth: 1,
-    align: 'center', hoverOf: target.id,
+    align: 'center', hoverOf: target.id, list: target.list,
   })

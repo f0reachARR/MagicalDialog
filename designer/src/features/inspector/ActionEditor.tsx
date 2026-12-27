@@ -1,6 +1,7 @@
 import { Autocomplete, Textarea, TextInput } from '@mantine/core'
 import { CheckField, SelectField, type Options } from '../../components/fields'
 import type { Action, ActionType } from '../../model/types'
+import { useEditor } from '../../store/editor'
 import { useWorkspace } from '../../store/workspace'
 import { t } from '../../i18n'
 import { useState } from 'react'
@@ -13,6 +14,8 @@ const ACTIONS: Options<ActionType> = [
   ['url', t.actionUrl],
   ['copy', t.actionCopy],
   ['event', t.actionEvent],
+  ['next', t.actionNext],
+  ['previous', t.actionPrevious],
   ['console', t.actionConsole],
 ]
 
@@ -63,6 +66,8 @@ function ArgsField({ value, onChange }: { value: Action['args']; onChange: (args
 export function ActionEditor({ value, onChange }: { value: Action; onChange: (action: Action) => void }) {
   const allowConsole = useWorkspace((s) => s.meta.consoleActions)
   const dialogs = useWorkspace((s) => s.dialogs)
+  const lists = useEditor((s) => s.design?.lists) ?? []
+  const turns = value.type === 'next' || value.type === 'previous'
   const field = VALUES[value.type]
   const setValue = (next: string) => onChange({ ...value, value: next })
   return (
@@ -70,9 +75,14 @@ export function ActionEditor({ value, onChange }: { value: Action; onChange: (ac
       <SelectField
         label={t.action}
         value={value.type}
-        options={ACTIONS.filter(([type]) => type !== 'console' || allowConsole || value.type === 'console')}
-        onChange={(type) => onChange({ type, value: '', close: type === 'command' || type === 'close' })}
+        options={ACTIONS.filter(([type]) =>
+          type === 'console' ? allowConsole || value.type === type
+          : type === 'next' || type === 'previous' ? lists.length > 0 || value.type === type : true)}
+        onChange={(type) => onChange({ type, value: type === 'next' || type === 'previous' ? (lists[0]?.key ?? '') : '', close: type === 'command' || type === 'close' })}
       />
+      {turns && (
+        <SelectField label={t.list} value={value.value} options={lists.map((l) => [l.key, l.key] as const)} onChange={setValue} />
+      )}
       {field && value.type === 'open' && (
         <>
           <Autocomplete size="xs" {...field} value={value.value} data={dialogs.map((d) => d.id)} onChange={setValue} />

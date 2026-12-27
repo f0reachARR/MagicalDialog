@@ -61,9 +61,27 @@ test('追加できる部品は、どれも初期値のまま保存できる', as
   await button(page, '入力欄を追加').click()
   await button(page, 'ボタンを追加').click()
   await expect(page.getByText('統合版ではグラフィックを出せません')).toHaveCount(2)
-  for (const name of ['パネル', 'テキスト', 'ボタン', '動的テキスト', 'スキンの立体', 'クリック領域']) await button(page, name).click()
+  for (const name of ['パネル', 'テキスト', 'ボタン', '動的テキスト', 'スキンの立体', '差し替える画像', 'クリック領域']) await button(page, name).click()
   await save(page)
   expect(await loaded(page, 'parts')).toBe(true)
+})
+
+test('一覧に入れた要素を、枠の数だけ並べて保存できる', async ({ page }) => {
+  await create(page, '空で作成', 'list')
+  await button(page, '一覧を追加').click()
+  await page.getByRole('textbox', { name: '名前', exact: true }).fill('gems')
+  for (const name of ['ボタン', '差し替える画像']) {
+    await button(page, name).click()
+    await page.getByRole('combobox', { name: '一覧の枠ごとに繰り返す' }).click()
+    await page.getByRole('option', { name: 'gems' }).click()
+  }
+  await save(page)
+  expect(await loaded(page, 'list')).toBe(true)
+  const headers = { Authorization: `Bearer ${await token(page)}` }
+  const design = await (await page.request.get('/api/dialogs/list', { headers })).json()
+  expect(design.lists).toEqual([{ key: 'gems', columns: 2, rows: 2, dx: 60, dy: 45 }])
+  expect(design.elements.map((e: { list: string }) => e.list)).toEqual(['gems', 'gems'])
+  expect(design.layers).toMatchObject([{ element: design.elements[0].id }])
 })
 
 test('数値は打ち終わるまで補正しない', async ({ page }) => {

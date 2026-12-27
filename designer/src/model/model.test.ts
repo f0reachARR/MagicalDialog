@@ -4,6 +4,7 @@ import { advance, layoutLive } from './metrics'
 import { emptyDesign } from './presets'
 import { ICONS } from './icons'
 import { frameAt, groupLayers } from './layers'
+import { expand, isOutside, withLists } from './lists'
 import { sampleDesign } from './sample'
 import type { DesignElement } from './types'
 
@@ -88,5 +89,33 @@ describe('見本', () => {
       if (e.src) expect(d.images[e.src]).toBeDefined()
     }
     expect(placeOnScreen(d, { w: 480, h: 270 })).toMatchObject({ scrolls: false, tooWide: false })
+  })
+})
+
+describe('一覧', () => {
+  const grid = { key: 'item', columns: 2, rows: 2, dx: 50, dy: 45 }
+  const elements = [
+    el('bg'), el('card', { list: 'item' }), el('mark', { list: 'item' }), el('glow', { list: 'item', hoverOf: 'card' }),
+    el('next', { type: 'hotspot', action: { type: 'next', value: 'item', close: false } }),
+  ]
+  const design = { ...emptyDesign('x'), lists: [grid], elements }
+
+  it('枠の画像を、一覧の外の画像と混ぜず、要素に結び付ける', () => {
+    expect(groupLayers(design).map((g) => [g.element, g.hover, g.members.map((m) => m.id)])).toEqual([
+      [undefined, undefined, ['bg']], ['card', undefined, ['card', 'mark']], ['glow', 'card', ['glow']],
+    ])
+  })
+  it('枠の数だけ並べ、ホバー元も同じ枠を指す', () => {
+    const all = expand(design).elements
+    expect(all).toHaveLength(2 + 3 * 4)
+    expect(all.find((e) => e.id === 'glow~3')).toMatchObject({ x: 50, y: 45, hoverOf: 'card~3' })
+    expect(isOutside(design, grid)).toBe(false)
+    expect(isOutside({ ...design, lists: [{ ...grid, dx: 300 }] }, grid)).toBe(true)
+  })
+  it('名前の変更と削除を、使っている要素に反映する', () => {
+    const renamed = withLists(design, [{ ...grid, key: 'gem' }])
+    expect(renamed.elements.map((e) => e.list)).toEqual([undefined, 'gem', 'gem', 'gem', undefined])
+    expect(renamed.elements[4].action?.value).toBe('gem')
+    expect(withLists(design, []).elements.some((e) => e.list)).toBe(false)
   })
 })

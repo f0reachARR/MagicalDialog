@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { placeOnScreen, ROW, SCREENS, snapLiveY } from '../../model/geometry'
 import { hitTest, isClickable, isTrigger } from '../../model/layers'
+import { cellId, expand } from '../../model/lists'
 import type { Design, DesignElement } from '../../model/types'
 import { select, selectedElement, useEditor } from '../../store/editor'
 import { useView } from '../../store/view'
@@ -28,7 +29,10 @@ export function Stage({ design }: { design: Design }) {
   const box = (e: DesignElement) => ({ left: px(e.x), top: px(e.y), width: px(e.w), height: px(e.h) })
   // ホバー表示を編集している間は、カーソルの位置に関係なくその組を出しておく
   const editing = selected?.hoverOf ?? (selected && isTrigger(design, selected.id) ? selected.id : null)
-  const hover = editing ?? pointed
+  const trigger = design.elements.find((e) => e.id === editing)
+  // 一覧は、最初の枠を編集し、全部の枠を描く
+  const hover = trigger ? cellId(design, trigger) : pointed
+  const shown = useMemo(() => expand(design), [design])
 
   return (
     <div className={classes.stage} onPointerDown={() => select(null)}>
@@ -45,12 +49,12 @@ export function Stage({ design }: { design: Design }) {
             style={{ left: px(place.x), top: px(place.y - place.header), width: px(design.width), height: px(design.height) }}
             onPointerMove={(event) => {
               const area = event.currentTarget.getBoundingClientRect()
-              const hit = hitTest(design, (event.clientX - area.left) / zoom, (event.clientY - area.top) / zoom)
+              const hit = hitTest(shown, (event.clientX - area.left) / zoom, (event.clientY - area.top) / zoom)
               setPointed(hit?.id ?? null)
             }}
             onPointerLeave={() => setPointed(null)}
           >
-            <DesignCanvas design={design} zoom={zoom} hover={hover} />
+            <DesignCanvas design={shown} zoom={zoom} hover={hover} />
             {design.elements
               .filter((e) => !e.hoverOf || e.hoverOf === editing)
               .map((e) => (

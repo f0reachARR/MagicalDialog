@@ -25,7 +25,7 @@ const settle = () => new Promise((r) => setTimeout(r))
 
 beforeEach(() => {
   vi.resetAllMocks()
-  server.meta.mockResolvedValue({ consoleActions: false, hoverEffects: true, players: [] })
+  server.meta.mockResolvedValue({ consoleActions: false, hoverEffects: true, players: [], pictureSets: [] })
   server.list.mockResolvedValue([])
   server.save.mockResolvedValue({ version: 'v2' })
   load(emptyDesign('a'), true)

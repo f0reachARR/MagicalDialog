@@ -1,4 +1,4 @@
-export type ActionType = 'none' | 'command' | 'console' | 'open' | 'close' | 'url' | 'copy' | 'event'
+export type ActionType = 'none' | 'command' | 'console' | 'open' | 'close' | 'url' | 'copy' | 'event' | 'next' | 'previous'
 
 export interface Action {
   type: ActionType
@@ -14,7 +14,7 @@ export interface Condition {
   right: string
 }
 
-export type ElementType = 'box' | 'image' | 'live' | 'figure' | 'hotspot'
+export type ElementType = 'box' | 'image' | 'live' | 'figure' | 'picture' | 'hotspot'
 
 /** 座標と大きさは GUI ピクセル（整数）。 */
 export interface DesignElement {
@@ -59,12 +59,28 @@ export interface DesignElement {
   spin?: boolean
   /** 保存するときに決まる、焼き込んだスキンのキー */
   skin?: string
+  // picture
+  /** プラグインが登録した画像の組 */
+  set?: string
+  /** 組の中の画像の名前。{item:id} なども書ける */
+  picture?: string
   // 共通
   action?: Action
   tooltip?: string
   when?: Condition
   /** この ID の要素にカーソルが乗っている間だけ表示する。live と hotspot には指定できない。 */
   hoverOf?: string
+  /** この名前の一覧の枠ごとに繰り返す。位置は最初の枠でのもの */
+  list?: string
+}
+
+/** 同じ形の枠を縦横に並べた一覧。dx と dy は隣の枠までの距離。 */
+export interface Grid {
+  key: string
+  columns: number
+  rows: number
+  dx: number
+  dy: number
 }
 
 export interface DialogInput {
@@ -116,6 +132,8 @@ export interface Design {
   buttons: DialogButton[]
   buttonColumns: number
   layers: Layer[]
+  /** 古いデザインにはない */
+  lists?: Grid[]
   images: Record<string, string>
   fonts: Record<string, string>
 }
@@ -133,4 +151,6 @@ export interface Meta {
   /** 統合版の人にも画面を出すか */
   bedrock: boolean
   players: string[]
+  /** 他のプラグインが登録した画像の組 */
+  pictureSets: string[]
 }
