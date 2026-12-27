@@ -176,6 +176,25 @@ test('コマを縦に並べた画像を、ホバー中だけ動かせる', async
   const headers = { Authorization: `Bearer ${await token(page)}` }
   const design = await (await page.request.get('/api/dialogs/moving', { headers })).json()
   expect(design.layers).toEqual([expect.objectContaining({ frames: 3, frameTicks: 4 })])
+
+  // 手で決めた幅は、コマ数を変えても残る
+  const frames = page.getByRole('textbox', { name: 'コマ数', exact: true })
+  const width = page.getByRole('textbox', { name: '幅', exact: true })
+  await width.fill('64')
+  await frames.fill('6')
+  await expect(height(page)).toHaveValue('24')
+  await frames.fill('3')
+  await expect(width).toHaveValue('64')
+  await expect(height(page)).toHaveValue('48')
+  // 同じ並びの画像ならコマ数を保ち、静止画に差し替えたら 1 に戻す
+  const replace = (file: string) => page.locator('aside input[type=file]').setInputFiles(info.outputPath(file))
+  await replace('art/strip.png')
+  await expect(frames).toHaveValue('3')
+  await replace('art/bg.png')
+  await expect(frames).toHaveValue('1')
+  await frames.fill('64')
+  await height(page).fill('200')
+  await expect(page.getByText('大きすぎて保存できません')).toBeVisible()
 })
 
 test('開く先のダイアログに値を渡せる', async ({ page }) => {

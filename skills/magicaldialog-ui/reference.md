@@ -41,7 +41,7 @@ An image can have `action`, `tooltip`, or `hoverOf`.
 **Animated `image`**: `src` holds the frames stacked from top to bottom, all the same size.
 
 - `frames`: how many there are, up to 64. The image height must be a multiple of it. `w` and `h` are the size of one frame.
-- `frameTicks`: how long each frame is shown, in ticks of 1/20 second. Default 2. Use 1, 2, 4, 5, 10 or 20; Bedrock rounds other speeds.
+- `frameTicks`: how long each frame is shown, in ticks of 1/20 second. From 1 to 20, default 2. Use 1, 2, 4, 5, 10 or 20; Bedrock rounds other speeds.
 - Only images with `hoverOf` can move. They loop, and may start at any frame, because the game does not know when the player began to point.
 
 ```json

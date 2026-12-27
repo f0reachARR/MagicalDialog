@@ -19,7 +19,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 PADDING, ROW = 4, 9
 VISIBLE_ALPHA = 26  # the game does not draw pixels below this
-MAX_FRAMES, MAX_STRIP_HEIGHT, MAX_LAYER_PIXELS = 64, 32767, 2 * 4096 * 2048
+MAX_FRAMES, MAX_FRAME_TICKS, MAX_STRIP_HEIGHT, MAX_LAYER_PIXELS = 64, 20, 32767, 2 * 4096 * 2048
 GLYPH_WIDTHS = {}  # ASCII advance in GUI pixels; everything else is 6 unless full width
 for chars, width in [("!',.:;i|", 2), ("`l", 3), ('"()*I[]t{} ', 4), ("<>fk", 5), ("@~", 7)]:
     GLYPH_WIDTHS.update(dict.fromkeys(chars, width))
@@ -93,7 +93,8 @@ def check_animation(e, where):
     """Return the number of frames, after checking everything about them that does not need the image."""
     frames, ticks = e.get("frames", 1), e.get("frameTicks", 2)
     require(type(frames) is int and 1 <= frames <= MAX_FRAMES, f"{where}: frames must be 1 to {MAX_FRAMES}")
-    require(type(ticks) is int and 1 <= ticks <= 256, f"{where}: frameTicks must be 1 to 256")
+    require(type(ticks) is int and 1 <= ticks <= MAX_FRAME_TICKS,
+            f"{where}: frameTicks must be 1 to {MAX_FRAME_TICKS}")
     require(frames == 1 or "hoverOf" in e, f"{where}: only images with hoverOf can be animated")
     return frames
 
@@ -147,7 +148,8 @@ def load(path):
             require(factor > 0 and (image.width * factor, image.height * factor) == target,
                     f"{where}: {e['src']} is {image.width}x{image.height}px, but {e['w']}x{e['h']} at scale {scale} "
                     f"needs {target[0]}x{target[1]}px, or that size divided by a whole number")
-            require(target[1] * frames <= MAX_STRIP_HEIGHT and target[0] * target[1] * frames <= MAX_LAYER_PIXELS,
+            require(frames == 1 or target[1] * frames <= MAX_STRIP_HEIGHT
+                    and target[0] * target[1] * frames <= MAX_LAYER_PIXELS,
                     f"{where}: the animation is too large. Use fewer frames, a smaller image or a lower scale")
             for i in range(frames):
                 frame = strip.crop((0, i * image.height, image.width, (i + 1) * image.height))
@@ -265,10 +267,10 @@ def make_layers(d, art):
                 groups[-1].append(e)
         for members in groups:
             frames = members[0].get("frames", 1)
-            drawn = [paste(d, art, members, i) for i in range(frames)]
-            seen = drawn[0].getchannel("A")
-            for canvas in drawn[1:]:
-                seen = ImageChops.lighter(seen, canvas.getchannel("A"))
+            canvas = paste(d, art, members)
+            seen = canvas.getchannel("A")
+            for i in range(1, frames):
+                seen = ImageChops.lighter(seen, paste(d, art, members, i).getchannel("A"))
             box = seen.point(lambda a: 255 if a >= VISIBLE_ALPHA else 0).getbbox()
             if not box:
                 continue
@@ -276,8 +278,8 @@ def make_layers(d, art):
             w, h = -(-box[2] // scale) - x, -(-box[3] // scale) - y
             key = f"l{len(baked)}"
             baked[key] = Image.new("RGBA", (w * scale, h * scale * frames))
-            for i, canvas in enumerate(drawn):
-                part = canvas.crop((x * scale, y * scale, (x + w) * scale, (y + h) * scale))
+            for i in range(frames):
+                part = (paste(d, art, members, i) if i else canvas).crop((x * scale, y * scale, (x + w) * scale, (y + h) * scale))
                 baked[key].paste(part, (0, i * h * scale))
             layer = {"key": key, "x": x, "y": y, "w": w, "h": h}
             if "when" in members[0]:

@@ -83,6 +83,7 @@ export const ja = {
   framesPerSecond: '1 秒あたりのコマ数',
   framesHint: '動かすときは、コマを縦に並べた画像を使います。コマ数を変えると、大きさは 1 コマに合わせて変わります。',
   framesNeedHover: '動くのは「カーソルが乗ったときだけ表示」にした画像だけです。今は最初のコマで止まります。',
+  framesTooLarge: '大きすぎて保存できません。コマ数、要素の大きさ、画像の解像度のどれかを減らしてください。',
   whenShown: '表示するとき',
   onlyOnHover: 'カーソルが乗ったときだけ表示',
   hoverNever: 'しない',

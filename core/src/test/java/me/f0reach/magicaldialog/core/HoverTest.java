@@ -169,6 +169,13 @@ final class HoverTest {
         assertThrows(InvalidDesignException.class, () -> DesignValidator.validate(still, false));
     }
 
+    @ParameterizedTest
+    @CsvSource({"2147483647, 0, 40, 20", "0, 2147483647, 40, 20", "1, 1, 2147483647, 2147483647", "261, 0, 40, 20"})
+    void layersOutsideTheCanvasAreRejected(final int x, final int y, final int w, final int h) {
+        final Design outside = design(300, 215, 4, new Design.Layer("l0", x, y, w, h, null, "a", 2, 2));
+        assertThrows(InvalidDesignException.class, () -> DesignValidator.validate(outside, false));
+    }
+
     @Test
     void overlayReplacesTheTooltipOnlyForSupportedClients() throws Exception {
         final CompiledDialog dialog = new PackBuilder(true).add(

@@ -25,7 +25,7 @@ LIGHT = (-0.35, 0.55, 0.76)
 
 
 def read_skin(path):
-    """Return the skin in the 64x64 layout (or a multiple of it)."""
+    """Return the skin in the 64x64 layout (or a multiple of it), and whether its arms are slim."""
     skin = Image.open(path)
     if skin.format != "PNG":
         sys.exit(f"error: {path} must be a PNG file")
@@ -33,7 +33,9 @@ def read_skin(path):
     if skin.width % 64 or skin.height not in (skin.width, skin.width // 2):
         sys.exit(f"error: {path} is {skin.width}x{skin.height}px. A skin is 64x64px, or 64x32px in the old layout")
     if skin.height == skin.width:
-        return skin
+        slim = is_slim(skin)
+        make_solid(skin)
+        return skin, slim
     # Old layout: the left limbs are mirrored from the right ones, and an opaque hat area means no hat
     k = skin.width // 64
     out = Image.new("RGBA", (skin.width, skin.width))
@@ -47,7 +49,17 @@ def read_skin(path):
                                  (12, 12, 4, 4, 12)):
             face = skin.crop(((sx + fx) * k, (sy + fy) * k, (sx + fx + w) * k, (sy + fy + h) * k))
             out.paste(face.transpose(Image.Transpose.FLIP_LEFT_RIGHT), ((tx + gx) * k, (ty + fy) * k))
-    return out
+    make_solid(out)
+    return out, False
+
+
+def make_solid(skin):
+    """The game ignores transparency in the base layer."""
+    k = skin.width // 64
+    alpha = skin.getchannel("A")
+    for x0, y0, x1, y1 in ((0, 0, 32, 16), (0, 16, 64, 32), (16, 48, 48, 64)):
+        alpha.paste(255, (x0 * k, y0 * k, x1 * k, y1 * k))
+    skin.putalpha(alpha)
 
 
 def is_slim(skin):
@@ -74,7 +86,7 @@ def draw_box(canvas, skin, corner, size, center, grow, unit, view, inside):
         ((-x, y, -z), (0, 0, 1), (0, -1, 0), (u, v + d), (d, h), (-1, 0, 0)),
         ((x, y, z), (0, 0, -1), (0, -1, 0), (u + d + w, v + d), (d, h), (1, 0, 0)),
         ((-x, y, -z), (1, 0, 0), (0, 0, 1), (u + d, v), (w, d), (0, 1, 0)),
-        ((-x, -y, z), (1, 0, 0), (0, 0, -1), (u + d + w, v), (w, d), (0, -1, 0)),
+        ((-x, -y, -z), (1, 0, 0), (0, 0, 1), (u + d + w, v), (w, d), (0, -1, 0)),
     ]
     for origin, right, down, (fu, fv), (fw, fh), normal in faces:
         n = rotate(normal, *view)
@@ -84,6 +96,10 @@ def draw_box(canvas, skin, corner, size, center, grow, unit, view, inside):
         if not face.getchannel("A").getextrema()[1]:
             continue
         lengths = [2 * abs(sum(a * b for a, b in zip(direction, (x, y, z)))) for direction in (right, down)]
+        # Half a sample more on every side, or thin gaps show between neighbouring faces
+        margin = 0.5 / unit
+        origin = [p - margin * (q + t) for p, q, t in zip(origin, right, down)]
+        lengths = [length + 2 * margin for length in lengths]
         o = rotate([a + b for a, b in zip(origin, center)], *view)
         r = [c * unit * lengths[0] / (fw * k) for c in rotate(right, *view)]
         s = [c * unit * lengths[1] / (fh * k) for c in rotate(down, *view)]
@@ -146,10 +162,11 @@ def main():
     if not -60 <= args.pitch <= 60:
         parser.error("--pitch must be -60 to 60")
     try:
-        skin = read_skin(args.skin)
+        skin, slim = read_skin(args.skin)
     except OSError as error:
         sys.exit(f"error: cannot read {args.skin} ({error})")
-    slim = is_slim(skin) if args.arms == "auto" else args.arms == "slim"
+    if args.arms != "auto":
+        slim = args.arms == "slim"
     width, height = args.size
     strip = Image.new("RGBA", (width, height * args.frames))
     for i in range(args.frames):

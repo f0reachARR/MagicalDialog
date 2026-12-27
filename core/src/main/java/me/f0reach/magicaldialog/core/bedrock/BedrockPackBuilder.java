@@ -3,6 +3,7 @@ package me.f0reach.magicaldialog.core.bedrock;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.awt.AlphaComposite;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -43,6 +44,8 @@ public final class BedrockPackBuilder {
     private static final int DESCRIPTION_LAYER = 900;
     /** これより大きな画像は、端末によっては読み込めない。 */
     private static final int MAX_TEXTURE = 4096;
+    /** コマの左右に空ける隙間 */
+    private static final int GUTTER = 1;
     private static final int TICKS_PER_SECOND = 20;
 
     private final ResourcePack pack = new ResourcePack();
@@ -321,17 +324,17 @@ public final class BedrockPackBuilder {
     private static JsonObject animation(final Design.Layer layer, final int scale) {
         final JsonObject out = new JsonObject();
         out.addProperty("anim_type", "flip_book");
-        out.add("initial_uv", array(0, 0));
+        out.add("initial_uv", array(GUTTER, 0));
         out.addProperty("frame_count", layer.frames());
-        out.addProperty("frame_step", frameWidth(layer, scale));
+        out.addProperty("frame_step", frameWidth(layer, scale) + 2 * GUTTER);
         // 速さは 1 秒あたりのコマ数の整数でしか指定できない
-        out.addProperty("fps", Math.max(1, Math.round((float) TICKS_PER_SECOND / layer.frameTicks())));
+        out.addProperty("fps", Math.round((float) TICKS_PER_SECOND / layer.frameTicks()));
         out.addProperty("easing", "linear");
         return out;
     }
 
     private static int frameWidth(final Design.Layer layer, final int scale) {
-        return Math.min(layer.w() * scale, MAX_TEXTURE / layer.frames());
+        return Math.min(layer.w() * scale, MAX_TEXTURE / layer.frames() - 2 * GUTTER);
     }
 
     private static int frameHeight(final Design.Layer layer, final int scale) {
@@ -339,20 +342,42 @@ public final class BedrockPackBuilder {
         return Math.max(1, Math.round((float) layer.h() * frameWidth(layer, scale) / layer.w()));
     }
 
-    /** 縦に並んだコマを横に並べ替える。 */
+    /** 一度に半分までしか縮めない。それ以上だと、読まれない画素ができて細い線が消える。 */
+    private static BufferedImage shrink(final BufferedImage source, final int w, final int h) {
+        BufferedImage image = source;
+        do {
+            final int nextW = Math.max(w, (image.getWidth() + 1) / 2);
+            final int nextH = Math.max(h, (image.getHeight() + 1) / 2);
+            final BufferedImage next = new BufferedImage(nextW, nextH, BufferedImage.TYPE_INT_ARGB_PRE);
+            final var graphics = next.createGraphics();
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            graphics.drawImage(image, 0, 0, nextW, nextH, null);
+            graphics.dispose();
+            image = next;
+        } while (image.getWidth() > w || image.getHeight() > h);
+        return image;
+    }
+
+    /** 縦に並んだコマを、隙間を空けて横に並べ替える。 */
     private static byte[] sideBySide(final byte[] png, final Design.Layer layer, final int scale) throws IOException {
         final BufferedImage strip = ImageIO.read(new ByteArrayInputStream(png));
         final int w = frameWidth(layer, scale);
         final int h = frameHeight(layer, scale);
         final int sourceHeight = layer.h() * scale;
-        final BufferedImage out = new BufferedImage(w * layer.frames(), h, BufferedImage.TYPE_INT_ARGB);
-        final var graphics = out.createGraphics();
-        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        final int step = w + 2 * GUTTER;
+        final BufferedImage out = new BufferedImage(step * layer.frames(), h, BufferedImage.TYPE_INT_ARGB);
         for (int i = 0; i < layer.frames(); i++) {
-            final BufferedImage frame = strip.getSubimage(0, i * sourceHeight, strip.getWidth(), sourceHeight);
-            graphics.drawImage(frame, i * w, 0, w, h, null);
+            final BufferedImage frame =
+                shrink(strip.getSubimage(0, i * sourceHeight, strip.getWidth(), sourceHeight), w, h);
+            final int x = i * step + GUTTER;
+            final var graphics = out.createGraphics();
+            // 端の列を隙間にも描いておくと、なめらかに拡大しても隣のコマや透明が混ざらない
+            graphics.drawImage(frame, x - GUTTER, 0, null);
+            graphics.drawImage(frame, x + GUTTER, 0, null);
+            graphics.setComposite(AlphaComposite.Src);
+            graphics.drawImage(frame, x, 0, null);
+            graphics.dispose();
         }
-        graphics.dispose();
         final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(out, "png", bytes);
         return bytes.toByteArray();

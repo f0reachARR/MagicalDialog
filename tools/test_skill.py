@@ -150,15 +150,15 @@ class SkillTest(unittest.TestCase):
 
     def test_上限がサーバーと一致する(self):
         source = (ROOT / "core/src/main/java/me/f0reach/magicaldialog/core/design/DesignValidator.java").read_text()
-        for name in ("MAX_FRAMES", "MAX_STRIP_HEIGHT", "MAX_LAYER_PIXELS"):
+        for name in ("MAX_FRAMES", "MAX_FRAME_TICKS", "MAX_STRIP_HEIGHT", "MAX_LAYER_PIXELS"):
             value = re.search(rf"{name} = ([^;]+);", source)[1].replace("L", "")
             self.assertEqual(eval(value), getattr(dialog, name), name)
 
     def test_スキンが向きどおりに回る(self):
         skin = Image.new("RGBA", (64, 64))
-        # 胴の右、前、左、後ろの面
-        for x, w, color in ((16, 4, "red"), (20, 8, "lime"), (28, 4, "blue"), (32, 8, "white")):
-            skin.paste(color, (x, 20, x + w, 32))
+        # 右腕の外側、胴の前、左腕の外側、胴の後ろの面
+        for x, y, w, color in ((40, 20, 4, "red"), (20, 20, 8, "lime"), (40, 52, 4, "blue"), (32, 20, 8, "white")):
+            skin.paste(color, (x, y, x + w, y + 12))
         skin.save(self.dir / "skin.png")
         run = subprocess.run([sys.executable, SKILL / "scripts/skin.py", self.dir / "skin.png", "--size", "88x112",
                               "--frames", "4", "--start", "0", "--pitch", "0", "--out", self.dir / "t.png"],
@@ -169,6 +169,25 @@ class SkillTest(unittest.TestCase):
         seen = [tuple(v > 80 for v in strip.getpixel((44, 112 * i + 50))[:3]) for i in range(4)]
         green, red, white, blue = (False, True, False), (True, False, False), (True,) * 3, (False, False, True)
         self.assertEqual([green, red, white, blue], seen)
+
+    def test_スキンの面の間に隙間ができず_下の層は透けない(self):
+        # 全部透明でも、ゲームは下の層を黒く塗る
+        Image.new("RGBA", (64, 64)).save(self.dir / "skin.png")
+        subprocess.run([sys.executable, SKILL / "scripts/skin.py", self.dir / "skin.png", "--size", "88x112",
+                        "--frames", "8", "--out", self.dir / "t.png"], check=True, capture_output=True)
+        alpha = Image.open(self.dir / "t.png").getchannel("A")
+        for i in range(8):
+            frame = alpha.crop((0, 112 * i, 88, 112 * i + 112))
+            for y in range(112):
+                row = [frame.getpixel((x, y)) for x in range(88)]
+                solid = [x for x, a in enumerate(row) if a == 255]
+                if solid:
+                    self.assertEqual(255, min(row[solid[0]:solid[-1] + 1]), (i, y))
+
+    def test_大きな静止画はアニメーションの上限に掛からない(self):
+        still = {"id": "a", "type": "image", "src": "a.png", "x": 0, "y": 0, "w": 2000, "h": 1000}
+        _, _, warnings = dialog.load(self.design(still))
+        self.assertIn("outside the canvas", "\n".join(warnings))
 
     def test_条件に応じて確認画像が変わる(self):
         when = {"type": "equals", "left": "{arg:tab}", "right": "x"}

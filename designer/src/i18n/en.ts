@@ -84,6 +84,7 @@ export const en: typeof ja = {
   framesPerSecond: 'Frames per second',
   framesHint: 'To animate, use an image with the frames stacked from top to bottom. Changing the number resizes the element to fit one frame.',
   framesNeedHover: 'Only images set to "Only while hovering" can move. This one stays on its first frame.',
+  framesTooLarge: 'Too large to save. Reduce the number of frames, the size of the element, or the image resolution.',
   whenShown: 'When to show',
   onlyOnHover: 'Only while hovering',
   hoverNever: 'No',

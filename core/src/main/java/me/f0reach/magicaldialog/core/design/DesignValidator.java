@@ -14,6 +14,8 @@ public final class DesignValidator {
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
 
     private static final int MAX_FRAMES = 64;
+    /** 統合版では、これより遅くできない。 */
+    private static final int MAX_FRAME_TICKS = 20;
     /** ブラウザーによっては、これより長い画像を作れない。 */
     private static final int MAX_STRIP_HEIGHT = 32767;
     /** 1 枚の展開後の大きさ。最大のキャンバスを最大の解像度で焼いた画像 2 枚分。 */
@@ -60,10 +62,10 @@ public final class DesignValidator {
             check(l != null && l.key() != null && KEY.matcher(l.key()).matches(), Text.BAD_LAYER_KEY.of());
             check(layerKeys.add(l.key()), Text.DUPLICATE_LAYER_KEY.of());
             check(l.x() >= 0 && l.y() >= 0 && l.w() > 0 && l.h() > 0
-                && l.x() + l.w() <= d.width() && l.y() + l.h() <= d.height(), Text.LAYER_OUT_OF_CANVAS.of());
+                && l.x() <= d.width() - l.w() && l.y() <= d.height() - l.h(), Text.LAYER_OUT_OF_CANVAS.of());
             check(l.element() == null || ids.contains(l.element()), Text.BAD_LAYER_ELEMENT.of());
             check(l.hover() == null || ids.contains(l.hover()), Text.BAD_LAYER_HOVER.of());
-            check(l.frames() >= 1 && l.frames() <= MAX_FRAMES && l.frameTicks() >= 1 && l.frameTicks() <= 256
+            check(l.frames() >= 1 && l.frames() <= MAX_FRAMES && l.frameTicks() >= 1 && l.frameTicks() <= MAX_FRAME_TICKS
                 && l.h() * d.scale() * l.frames() <= MAX_STRIP_HEIGHT
                 && (long) l.w() * l.h() * d.scale() * d.scale() * l.frames() <= MAX_LAYER_PIXELS,
                 Text.BAD_ANIMATION.of(l.key()));

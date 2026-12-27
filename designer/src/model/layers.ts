@@ -26,6 +26,12 @@ export const hitTest = (d: Design, x: number, y: number) =>
 export const DEFAULT_FRAME_TICKS = 2
 export const MAX_FRAMES = 64
 
+/** サーバーが受け付ける大きさを超える動く画像か。上限は DesignValidator と揃える。 */
+export function isTooLarge(d: Design, e: DesignElement) {
+  const [w, h] = [Math.min(e.w, d.width) * d.scale, Math.min(e.h, d.height) * d.scale * (e.frames ?? 1)]
+  return isAnimated(e) && (h > 32767 || w * h > 2 * 4096 * 2048)
+}
+
 /** コマ送りで動く画像か。クライアントの都合で、動かせるのはホバー表示だけ。 */
 export const isAnimated = (e: DesignElement) => e.type === 'image' && !!e.hoverOf && (e.frames ?? 1) > 1
 

@@ -106,7 +106,7 @@ If no dialog uses hover effects, the shader is not included.
 ## Limitations
 
 - Hover effects work on 26.2, 26.3, 26.4 and 26.4.1 clients. Other versions show the element's tooltip instead.
-- Images can only be animated in hover elements. They loop and may start at any frame. The frames are part of the resource pack, so they cannot show the skin of the player who opens the dialog.
+- Images can only be animated in hover elements. They loop and may start at any frame. On Bedrock Edition they look softer when there are many frames. The frames are part of the resource pack, so they cannot show the skin of the player who opens the dialog.
 - Hover elements cannot contain live text. They are also misplaced while a dialog is scrolled.
 - With advanced tooltips (F3+H) on, an item ID appears next to the cursor while hovering.
 - Images cannot be placed on top of live text.

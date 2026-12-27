@@ -2,9 +2,9 @@ import { Button } from '@mantine/core'
 import { CheckField, Hint, NumberField, SelectField } from '../../components/fields'
 import { FilePicker } from '../../components/FilePicker'
 import { Section } from '../../components/Section'
-import { DEFAULT_FRAME_TICKS, MAX_FRAMES } from '../../model/layers'
+import { DEFAULT_FRAME_TICKS, isTooLarge, MAX_FRAMES } from '../../model/layers'
 import { patchElement } from '../../store/editor'
-import { importImage, sizeOf } from '../toolbar/assets'
+import { importImage, resizeForFrames } from '../toolbar/assets'
 import type { FieldProps } from './shared'
 import { t } from '../../i18n'
 
@@ -26,7 +26,7 @@ function AnimationFields({ design, element: e, set }: FieldProps) {
         max={MAX_FRAMES}
         snap={Math.round}
         // 縦に並んだ全体の比率だった枠を、1 コマの比率に直す
-        onChange={(n) => patchElement(e.id, { frames: n, ...sizeOf(design.images[e.src ?? ''], n) }, `${e.id}.frames`)}
+        onChange={(n) => patchElement(e.id, { frames: n, ...resizeForFrames(e, design.images[e.src ?? ''], n) }, `${e.id}.frames`)}
       />
       {frames > 1 && (
         <SelectField
@@ -37,6 +37,7 @@ function AnimationFields({ design, element: e, set }: FieldProps) {
         />
       )}
       <Hint>{t.framesHint}</Hint>
+      {isTooLarge(design, e) && <Hint warn>{t.framesTooLarge}</Hint>}
       {frames > 1 && !e.hoverOf && <Hint warn>{t.framesNeedHover}</Hint>}
     </Section>
   )

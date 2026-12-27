@@ -1,21 +1,34 @@
 import { readDataUrl } from '../../components/files'
 import { newId } from '../../model/presets'
+import type { DesignElement } from '../../model/types'
 import { decoded, fontName } from '../../render/assets'
 import { addElement, update } from '../../store/editor'
 import { t } from '../../i18n'
 
 const MAX_INITIAL = 128
 const PIXEL_ART = 64
+const MAX_SIZE = 2048
 
 const fitted = (w: number, h: number) => {
   const ratio = Math.min(1, MAX_INITIAL / Math.max(w, h))
   return { w: Math.max(1, Math.round(w * ratio)), h: Math.max(1, Math.round(h * ratio)) }
 }
 
-/** 縦に frames コマ並んだ画像の、1 コマに合う大きさ。まだ読み込めていなければ変えない。 */
-export function sizeOf(url: string | undefined, frames: number) {
+/** コマ数を変えたときの枠の大きさ。手で大きさを決めた要素は、幅を保って高さだけ合わせる。 */
+export function resizeForFrames(e: DesignElement, url: string | undefined, frames: number) {
   const image = url && decoded.get(url)
-  return image ? fitted(image.width, image.height / frames) : {}
+  if (!image) return {}
+  const auto = fitted(image.width, image.height / (e.frames ?? 1))
+  if (e.w === auto.w && e.h === auto.h) return fitted(image.width, image.height / frames)
+  const h = Math.round((e.w * image.height) / frames / image.width)
+  return { h: Math.min(MAX_SIZE, Math.max(1, h)) }
+}
+
+/** 差し替え後も同じコマ割りでよいか。1 コマの比率が前と違えば、別の並びの画像とみなす。 */
+function sameFrames(old: HTMLImageElement | undefined, next: ImageBitmap, frames: number) {
+  if (!old || next.height % frames) return false
+  const ratio = (image: { width: number; height: number }) => image.height / frames / image.width
+  return Math.abs(ratio(next) / ratio(old) - 1) < 0.02
 }
 
 /** 画像を取り込む。replace を指定すると、その要素の絵柄だけを差し替える。 */
@@ -29,7 +42,11 @@ export async function importImage(file: File, replace?: string) {
     update((d) => ({
       ...d,
       images: { ...d.images, [key]: url },
-      elements: d.elements.map((e) => (e.id === replace ? { ...e, src: key } : e)),
+      elements: d.elements.map((e) => {
+        if (e.id !== replace) return e
+        const keep = sameFrames(decoded.get(d.images[e.src ?? '']), bitmap, e.frames ?? 1)
+        return { ...e, src: key, frames: keep ? e.frames : undefined }
+      }),
     }))
     return
   }

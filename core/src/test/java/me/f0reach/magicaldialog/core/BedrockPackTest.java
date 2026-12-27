@@ -153,7 +153,7 @@ final class BedrockPackTest {
 
     @Test
     void animationFramesAreLaidOutSideBySide() throws IOException {
-        // 横に並べると 4096 を超えるので、1 コマを 128x64 に縮める
+        // 横に並べると 4096 を超えるので、1 コマを 126x63 に縮める。左右に 1px ずつ隙間が付く
         final Design.Layer layer = new Design.Layer("l0", 0, 0, 160, 80, null, "a", 32, 2);
         final Design design = new Design(1, "test", "", 200, 107, 1, true, List.of(
             element("a", ElementType.BOX, 10, 10, "A", RUN, null, null),
@@ -172,17 +172,45 @@ final class BedrockPackTest {
         final JsonObject ui = json(files, "ui/magicaldialog.json");
         final JsonObject image =
             child(child(child(child(child(screen(ui), "button0"), "cell"), "content"), "hover"), "image0");
-        assertEquals("[128,64]", image.get("uv_size").toString());
+        assertEquals("[126,63]", image.get("uv_size").toString());
         final JsonObject animation = ui.getAsJsonObject(image.get("uv").getAsString().replace("@magicaldialog.", ""));
         assertEquals(32, animation.get("frame_count").getAsInt());
+        assertEquals("[1,0]", animation.get("initial_uv").toString());
         assertEquals(128, animation.get("frame_step").getAsInt());
         assertEquals(10, animation.get("fps").getAsInt());
         final BufferedImage out =
             ImageIO.read(new ByteArrayInputStream(files.get(image.get("texture").getAsString() + ".png")));
-        assertEquals(List.of(4096, 64), List.of(out.getWidth(), out.getHeight()));
+        assertEquals(List.of(4096, 63), List.of(out.getWidth(), out.getHeight()));
         for (int i = 0; i < 32; i++) {
             assertEquals(i * 8, out.getRGB(i * 128, 0) >> 16 & 255);
-            assertEquals(i * 8, out.getRGB(i * 128 + 127, 63) >> 16 & 255);
+            assertEquals(i * 8, out.getRGB(i * 128 + 127, 62) >> 16 & 255);
+        }
+    }
+
+    @Test
+    void thinLinesSurviveShrinking() throws IOException {
+        // 704x896 のコマを 168 px 幅まで縮める。8 px おきの線は、どの列でも均等な灰色になるはず
+        final BufferedImage strip = new BufferedImage(704, 896 * 24, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < strip.getHeight(); y++) {
+            for (int x = 0; x < 704; x++) {
+                strip.setRGB(x, y, x % 8 == 0 ? 0xFF000000 : 0xFFFFFFFF);
+            }
+        }
+        final ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(strip, "png", png);
+        final Design design = new Design(1, "test", "", 200, 233, 4, true, List.of(
+            element("a", ElementType.BOX, 10, 10, "A", RUN, null, null),
+            element("b", ElementType.BOX, 0, 0, "B", null, null, "a")), List.of(), List.of(), 1,
+            List.of(new Design.Layer("l0", 0, 0, 176, 224, null, "a", 24, 2)));
+        final BedrockPackBuilder builder = new BedrockPackBuilder();
+        builder.add(design, key -> png.toByteArray());
+        final Map<String, byte[]> files = files(builder.build());
+        final BufferedImage out = ImageIO.read(new ByteArrayInputStream(files.entrySet().stream()
+            .filter(e -> e.getKey().startsWith("textures/magicaldialog/")).findFirst().orElseThrow().getValue()));
+        for (int x = 1; x < 168; x++) {
+            // 2 列で 1 本の線を分け合うので、明るさは隣との平均で見る
+            final int mean = ((out.getRGB(x, 100) & 255) + (out.getRGB(x + 1, 100) & 255)) / 2;
+            assertTrue(mean > 195 && mean < 245, x + ": " + mean);
         }
     }
 
