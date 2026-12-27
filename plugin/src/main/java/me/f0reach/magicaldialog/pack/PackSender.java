@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import me.f0reach.magicaldialog.config.PluginConfig;
 import me.f0reach.magicaldialog.core.DialogLibrary;
@@ -45,7 +46,7 @@ public final class PackSender implements Listener {
     }
 
     /** 指定した版のパックが適用された状態で then を実行する。結果はプレイヤーのスレッドで返す。 */
-    public void ensure(final Player player, final String hash, final Runnable then, final Runnable failed) {
+    public void ensure(final Player player, final String hash, final Runnable then, final Consumer<ResourcePackStatus> failed) {
         if (hash.equals(applied.get(player.getUniqueId()))) {
             then.run();
             return;
@@ -70,7 +71,13 @@ public final class PackSender implements Listener {
                     applied.remove(player.getUniqueId());
                     plugin.getLogger().warning(Text.PACK_FAILED.of(player.getName(), status).toString());
                 }
-                player.getScheduler().run(plugin, task -> (ok ? then : failed).run(), null);
+                player.getScheduler().run(plugin, task -> {
+                    if (ok) {
+                        then.run();
+                    } else {
+                        failed.accept(status);
+                    }
+                }, null);
             })
             .build());
     }
@@ -80,7 +87,7 @@ public final class PackSender implements Listener {
         final DialogLibrary.Snapshot snapshot = library.snapshot();
         if (config.sendOnJoin() && !snapshot.dialogs().isEmpty()
             && !bedrock.test(event.getPlayer())) {
-            ensure(event.getPlayer(), snapshot.hash(), () -> { }, () -> { });
+            ensure(event.getPlayer(), snapshot.hash(), () -> { }, status -> { });
         }
     }
 

@@ -10,7 +10,7 @@ import me.f0reach.magicaldialog.core.text.Template;
 
 public final class DesignValidator {
     public static final Pattern ID = Pattern.compile("[a-z0-9_-]{1,64}");
-    private static final Pattern KEY = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,63}");
+    public static final Pattern KEY = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,63}");
     private static final Pattern INPUT_KEY = Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,63}");
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
 

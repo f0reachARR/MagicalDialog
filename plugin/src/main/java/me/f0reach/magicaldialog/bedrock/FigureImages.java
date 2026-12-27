@@ -26,6 +26,7 @@ import me.f0reach.magicaldialog.core.canvas.Conditions;
 import me.f0reach.magicaldialog.core.design.InvalidDesignException;
 import me.f0reach.magicaldialog.core.figure.SkinImage;
 import me.f0reach.magicaldialog.core.message.Text;
+import me.f0reach.magicaldialog.core.text.RenderContext;
 import me.f0reach.magicaldialog.dialog.Skins;
 import me.f0reach.magicaldialog.placeholder.PlayerContext;
 import me.f0reach.magicaldialog.web.HostedImages;
@@ -61,8 +62,8 @@ final class FigureImages {
     /** プレイヤーのスレッドから呼ぶこと。結果は form の figures の順に並ぶ画像のパスで、出せないものは空。 */
     CompletableFuture<List<String>> paths(final Player viewer, final BedrockForm form, final PlayerContext context) {
         final List<CompletableFuture<String>> paths = form.figures().stream().map(figure -> {
-            final PlayerProfile profile = Conditions.test(figure.element().when(), context)
-                ? Skins.profile(figure.element(), viewer, context) : null;
+            final RenderContext scope = Conditions.scope(figure.element(), context);
+            final PlayerProfile profile = scope == null ? null : Skins.profile(figure.element(), viewer, scope);
             if (profile == null) {
                 return CompletableFuture.completedFuture("");
             }

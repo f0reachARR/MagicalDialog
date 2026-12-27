@@ -103,6 +103,11 @@ public final class DialogLibrary {
         return ids;
     }
 
+    /** 保存した時刻。まだ保存されていなければ 0 */
+    public long modified(final String id) throws IOException {
+        return store.version(id).isEmpty() ? 0 : store.modified(id);
+    }
+
     /** まだ保存されていなければ、他のプラグインが渡したもの。その version は空なので、そのまま保存できる。 */
     public synchronized Stored read(final String id) throws IOException {
         final Provided dialog = provided.get(id);

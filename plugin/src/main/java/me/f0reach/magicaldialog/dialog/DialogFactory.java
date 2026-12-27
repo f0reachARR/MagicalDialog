@@ -35,8 +35,8 @@ public final class DialogFactory {
         final Function<Component, HoverEvent<?>> overlay
     ) {
         return composer.compose(session.dialog(), context, new CanvasComposer.Interactions(
-            element -> click(element.action(), new ClickPayload(session.token(), element.id()), context), overlay,
-            element -> Skins.of(element, player, context)));
+            (element, scope) -> click(element.action(), new ClickPayload(session.token(), element.id()), scope), overlay,
+            (element, scope) -> Skins.of(element, player, scope)));
     }
 
     Dialog create(final Session session, final RenderContext context, final Component canvas) {
@@ -74,7 +74,7 @@ public final class DialogFactory {
                 yield url == null ? null : ClickEvent.openUrl(url);
             }
             case COPY -> ClickEvent.copyToClipboard(Template.plain(action.value(), context));
-            case COMMAND, CONSOLE, OPEN, CLOSE, EVENT -> ClickEvent.custom(ClickPayload.ID, payload.toNbt());
+            case COMMAND, CONSOLE, OPEN, CLOSE, EVENT, NEXT, PREVIOUS -> ClickEvent.custom(ClickPayload.ID, payload.toNbt());
         };
     }
 

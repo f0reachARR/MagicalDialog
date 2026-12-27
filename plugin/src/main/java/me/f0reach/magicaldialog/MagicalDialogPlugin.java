@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 import me.f0reach.magicaldialog.action.ActionExecutor;
+import me.f0reach.magicaldialog.api.MagicalDialog;
 import me.f0reach.magicaldialog.bedrock.GeyserScreen;
 import me.f0reach.magicaldialog.command.DialogCommand;
 import me.f0reach.magicaldialog.config.PluginConfig;
@@ -19,6 +20,9 @@ import me.f0reach.magicaldialog.dialog.BedrockScreen;
 import me.f0reach.magicaldialog.dialog.DialogFactory;
 import me.f0reach.magicaldialog.dialog.DialogListener;
 import me.f0reach.magicaldialog.dialog.DialogService;
+import me.f0reach.magicaldialog.integration.ApiService;
+import me.f0reach.magicaldialog.integration.LibraryLoader;
+import me.f0reach.magicaldialog.integration.Registrations;
 import me.f0reach.magicaldialog.pack.PackSender;
 import me.f0reach.magicaldialog.placeholder.PlayerContext;
 import me.f0reach.magicaldialog.web.HostedImages;
@@ -28,6 +32,7 @@ import me.f0reach.magicaldialog.web.TokenStore;
 import me.f0reach.magicaldialog.web.WebServer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** 部品の組み立てと起動だけを行う。 */
@@ -46,7 +51,6 @@ public final class MagicalDialogPlugin extends JavaPlugin {
         final TokenStore tokens = new TokenStore(config.web().tokenLifetime());
         final HostedImages images = new HostedImages();
         try {
-            library.reload();
             web = new WebServer(config, library, tokens, new Gateway(), images, getLogger());
         } catch (final IOException e) {
             getLogger().log(Level.SEVERE, Text.CANNOT_START.of().toString(), e);
@@ -59,17 +63,25 @@ public final class MagicalDialogPlugin extends JavaPlugin {
         final PackSender packs = new PackSender(this, library, address, config.pack(), bedrock::isBedrock);
         final PlayerContext.Factory contexts = PlayerContext.Factory.detect();
         final CanvasComposer composer = new CanvasComposer(new LiveTextLayout(FontMetrics.load()));
-        service = new DialogService(library, new DialogFactory(composer), packs, contexts, config.hoverEffects(), bedrock);
+        final Registrations registrations = new Registrations();
+        service = new DialogService(this, library, new DialogFactory(composer), packs, contexts,
+            config.hoverEffects(), bedrock, registrations::behavior);
         final ActionExecutor actions = new ActionExecutor(this, service, config.consoleActions());
         getServer().getPluginManager().registerEvents(packs, this);
+        final LibraryLoader loader = new LibraryLoader(this, library, registrations, () -> getLogger().info(
+            Text.STARTED.of(library.snapshot().dialogs().size(), web.port()).toString()));
+        getServer().getPluginManager().registerEvents(loader, this);
+        final ApiService api = new ApiService(registrations, loader, service);
+        getServer().getPluginManager().registerEvents(api, this);
+        getServer().getServicesManager().register(MagicalDialog.class, api, this, ServicePriority.Normal);
         final DialogListener listener = new DialogListener(this, service, actions, contexts);
         bedrock.onClick(listener);
         getServer().getPluginManager().registerEvents(listener, this);
-        final DialogCommand command = new DialogCommand(this, library, service, address, tokens);
+        final DialogCommand command = new DialogCommand(this, library, loader, service, address, tokens);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
             event.registrar().register(command.node(), "MagicalDialog", List.of("mdialog")));
         web.start();
-        getLogger().info(Text.STARTED.of(library.snapshot().dialogs().size(), web.port()).toString());
+        loader.start();
     }
 
     /** Geyser が無いときは、その API を参照するクラスを読み込まないよう、呼ばないこと。 */
@@ -97,7 +109,9 @@ public final class MagicalDialogPlugin extends JavaPlugin {
      *
      * @param args テンプレート中の {@code {arg:名前}} に入る値
      * @return ダイアログが存在しなければ false
+     * @deprecated {@link MagicalDialog#open(Player, String, Map)} を使う。開けたかどうかも分かる
      */
+    @Deprecated(since = "0.2.0")
     public boolean openDialog(final Player player, final String id, final Map<String, String> args) {
         return service.open(player, id, args);
     }

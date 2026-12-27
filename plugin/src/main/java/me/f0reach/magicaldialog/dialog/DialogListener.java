@@ -56,40 +56,43 @@ public final class DialogListener implements Listener, BedrockScreen.Clicks {
         }
         service.sessions().find(player.getUniqueId(), payload.session()).ifPresent(session -> {
             final Design design = session.dialog().design();
-            final PlayerContext context = contexts.create(player, session.args(), ClickPayload.inputs(design, view));
-            final Design.Action action = payload.isButton()
-                ? payload.buttonAction(design)
-                : design.element(payload.target())
-                    .filter(e -> Conditions.test(e.when(), context))
-                    .map(Design.Element::action)
-                    .orElse(null);
-            if (action != null) {
-                actions.run(player, session, action, context);
+            final PlayerContext context = contexts.create(player, session.contents(), ClickPayload.inputs(design, view));
+            if (payload.isButton()) {
+                final Design.Action action = payload.buttonAction(design);
+                if (action != null) {
+                    actions.run(player, session, action, null, context);
+                }
+            } else {
+                run(player, session, payload.target(), context);
             }
         });
     }
 
     @Override
     public boolean isCurrent(final Player player, final Session session) {
-        return service.sessions().find(player.getUniqueId(), session.token()).isPresent();
+        return service.isShown(player, session);
     }
 
     /** 統合版の画面で要素が押されたとき。Java 版と同じく、最後に表示した画面からのものだけを受け付ける。 */
     @Override
     public void click(final Player player, final Session shown, final String element) {
         service.sessions().find(player.getUniqueId(), shown.token()).ifPresent(session -> {
-            final PlayerContext context = contexts.create(player, session.args(), Map.of());
-            session.dialog().design().element(element)
-                .filter(e -> e.hasAction() && Conditions.test(e.when(), context))
-                .map(Design.Element::action)
-                .ifPresent(action -> {
-                    if (action.type().isClientSide()) {
-                        sendAsChat(player, action, context);
-                    } else {
-                        actions.run(player, session, action, context);
-                    }
-                });
+            run(player, session, element, contexts.create(player, session.contents(), Map.of()));
         });
+    }
+
+    /** 見えている要素なら、アクションを実行する。 */
+    private void run(final Player player, final Session session, final String id, final PlayerContext context) {
+        final Design.Element element = session.dialog().design().element(id).orElse(null);
+        if (element == null || !element.hasAction()
+            || !(Conditions.scope(element, context) instanceof PlayerContext scope)) {
+            return;
+        }
+        if (element.action().type().isClientSide()) {
+            sendAsChat(player, element.action(), scope);
+        } else {
+            actions.run(player, session, element.action(), element.cell(), scope);
+        }
     }
 
     /** 統合版のフォームからはリンクもコピーも使えないので、チャットに出す。 */
@@ -101,6 +104,6 @@ public final class DialogListener implements Listener, BedrockScreen.Clicks {
 
     @EventHandler
     public void onQuit(final PlayerQuitEvent event) {
-        service.sessions().remove(event.getPlayer().getUniqueId());
+        service.forget(event.getPlayer());
     }
 }

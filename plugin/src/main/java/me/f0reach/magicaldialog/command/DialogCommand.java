@@ -20,6 +20,7 @@ import java.util.logging.Level;
 import me.f0reach.magicaldialog.core.DialogLibrary;
 import me.f0reach.magicaldialog.core.message.Text;
 import me.f0reach.magicaldialog.dialog.DialogService;
+import me.f0reach.magicaldialog.integration.LibraryLoader;
 import me.f0reach.magicaldialog.web.PublicAddress;
 import me.f0reach.magicaldialog.web.TokenStore;
 import net.kyori.adventure.text.Component;
@@ -37,16 +38,18 @@ public final class DialogCommand {
 
     private final Plugin plugin;
     private final DialogLibrary library;
+    private final LibraryLoader loader;
     private final DialogService service;
     private final PublicAddress address;
     private final TokenStore tokens;
 
     public DialogCommand(
-        final Plugin plugin, final DialogLibrary library, final DialogService service,
+        final Plugin plugin, final DialogLibrary library, final LibraryLoader loader, final DialogService service,
         final PublicAddress address, final TokenStore tokens
     ) {
         this.plugin = plugin;
         this.library = library;
+        this.loader = loader;
         this.service = service;
         this.address = address;
         this.tokens = tokens;
@@ -152,7 +155,7 @@ public final class DialogCommand {
         final CommandSender sender = context.getSource().getSender();
         Bukkit.getAsyncScheduler().runNow(plugin, task -> {
             try {
-                library.reload();
+                loader.reload();
                 sender.sendMessage(Component.text(
                     Text.RELOADED.of(library.snapshot().dialogs().size()).in(locale(sender)), NamedTextColor.GREEN));
             } catch (final IOException e) {

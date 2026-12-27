@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.logging.Level;
+import java.util.stream.Stream;
 import me.f0reach.magicaldialog.core.DialogLibrary;
 import me.f0reach.magicaldialog.core.bedrock.BedrockForm;
 import me.f0reach.magicaldialog.core.bedrock.BedrockPack;
@@ -114,8 +115,9 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
         if (connection == null) {
             return;
         }
+        final List<FormSender.Image> pictures = form.pictures(context).stream().map(FormSender.Image::inPack).toList();
         if (form.figures().isEmpty()) {
-            send(connection, player, session, form, context, selected, List.of());
+            send(connection, player, session, form, context, selected, pictures);
             return;
         }
         final String host = address.urlFor(connection.joinAddress());
@@ -123,14 +125,15 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
             // スキンを待つ間に、別の画面を開いたり閉じたりしていることがある
             if (clicks.isCurrent(player, session)) {
                 send(connection, player, session, form, context, selected,
-                    paths.stream().map(path -> path.isEmpty() ? "" : host + path).toList());
+                    Stream.concat(paths.stream().map(path -> FormSender.Image.at(path.isEmpty() ? "" : host + path)),
+                        pictures.stream()).toList());
             }
         }, null));
     }
 
     private void send(
         final GeyserConnection connection, final Player player, final Session session, final BedrockForm form,
-        final PlayerContext context, final String selected, final List<String> images
+        final PlayerContext context, final String selected, final List<FormSender.Image> images
     ) {
         forms.send(connection, form.title(context, selected), form.entries(context), images,
             index -> player.getScheduler().run(plugin,

@@ -3,4 +3,4 @@ plugins {
 }
 
 rootProject.name = "MagicalDialog"
-include("core", "plugin")
+include("api", "core", "plugin", "examples:shop")

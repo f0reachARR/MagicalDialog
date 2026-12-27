@@ -2,15 +2,22 @@ package me.f0reach.magicaldialog.placeholder;
 
 import java.util.Map;
 import java.util.function.BiFunction;
+import java.util.function.ToIntFunction;
 import me.clip.placeholderapi.PlaceholderAPI;
 import me.f0reach.magicaldialog.core.text.RenderContext;
+import me.f0reach.magicaldialog.dialog.Contents;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
-/** 1 人のプレイヤーに対するプレースホルダーの解決。 */
+/**
+ * 1 人のプレイヤーに対するプレースホルダーの解決。
+ *
+ * @param item 一覧の枠の中なら、そこに入っている値。枠の外なら null
+ */
 public record PlayerContext(
     Player player,
-    Map<String, String> args,
+    Contents contents,
+    Map<String, String> item,
     Map<String, String> inputs,
     BiFunction<Player, String, String> papi
 ) implements RenderContext {
@@ -24,15 +31,27 @@ public record PlayerContext(
         }
 
         public PlayerContext create(
-            final Player player, final Map<String, String> args, final Map<String, String> inputs
+            final Player player, final Contents contents, final Map<String, String> inputs
         ) {
-            return new PlayerContext(player, args, inputs, papi);
+            return new PlayerContext(player, contents, null, inputs, papi);
         }
     }
 
     @Override
     public boolean hasPermission(final String permission) {
         return player.hasPermission(permission);
+    }
+
+    @Override
+    public PlayerContext cell(final String list, final int index) {
+        final Map<String, String> values = contents.item(list, index);
+        return values == null ? null : new PlayerContext(player, contents, values, inputs, papi);
+    }
+
+    /** 中身のない一覧は、空の 1 ページとして扱う。 */
+    private int list(final String name, final ToIntFunction<Contents.Page<?>> number, final int empty) {
+        final Contents.Page<?> page = contents.lists().get(name);
+        return page == null ? empty : number.applyAsInt(page);
     }
 
     @Override
@@ -46,7 +65,11 @@ public record PlayerContext(
         if (colon > 0) {
             final String key = body.substring(colon + 1);
             return switch (body.substring(0, colon)) {
-                case "arg" -> args.getOrDefault(key, "");
+                case "arg" -> contents.args().getOrDefault(key, "");
+                case "item" -> item == null ? null : item.getOrDefault(key, "");
+                case "page" -> String.valueOf(list(key, Contents.Page::number, 1));
+                case "pages" -> String.valueOf(list(key, Contents.Page::count, 1));
+                case "count" -> String.valueOf(list(key, Contents.Page::total, 0));
                 case "input" -> inputs.getOrDefault(key, "");
                 default -> null;
             };
