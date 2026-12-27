@@ -39,7 +39,8 @@ final class Skins {
     }
 
     private static CanvasComposer.Skin of(final PlayerProfile profile) {
-        final boolean slim = profile.hasTextures()
+        // マントだけを設定していて、スキンのない人もいる
+        final boolean slim = profile.getTextures().getSkin() != null
             ? profile.getTextures().getSkinModel() == PlayerTextures.SkinModel.SLIM : isDefaultSlim(profile.getId());
         return new CanvasComposer.Skin(ObjectContents.playerHead(profile), slim);
     }

@@ -1,5 +1,6 @@
 package me.f0reach.magicaldialog.core.figure;
 
+import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -34,8 +35,7 @@ public record SkinImage(BufferedImage image, boolean slim) {
         } finally {
             reader.dispose();
         }
-        final BufferedImage image = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
-        copy(source, 0, 0, SIZE, source.getHeight(), image);
+        final BufferedImage image = square(source);
         if (source.getHeight() == OLD_HEIGHT) {
             modernize(image);
             return new SkinImage(image, false);
@@ -51,10 +51,19 @@ public record SkinImage(BufferedImage image, boolean slim) {
     }
 
     /** 透明な画素の色も残す。いちばん下の層の透明は、ゲームでも無視されて色だけが使われる。 */
-    private static void copy(
-        final BufferedImage from, final int x, final int y, final int w, final int h, final BufferedImage to
-    ) {
-        to.setRGB(x, y, w, h, from.getRGB(x, y, w, h, null, 0, w), 0, w);
+    private static BufferedImage square(final BufferedImage source) {
+        final BufferedImage image = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
+        // 白黒の PNG は getRGB で明るさが変換されてしまうので、値をそのまま読む
+        final boolean gray = source.getColorModel().getColorSpace().getType() == ColorSpace.TYPE_GRAY;
+        final int max = (1 << source.getSampleModel().getSampleSize(0)) - 1;
+        for (int y = 0; y < source.getHeight(); y++) {
+            for (int x = 0; x < SIZE; x++) {
+                final int argb = source.getRGB(x, y);
+                image.setRGB(x, y, gray
+                    ? argb & 0xFF000000 | source.getRaster().getSample(x, y, 0) * 255 / max * 0x010101 : argb);
+            }
+        }
+        return image;
     }
 
     /** 左の手足がない配置を、クライアントと同じ規則で直す。 */

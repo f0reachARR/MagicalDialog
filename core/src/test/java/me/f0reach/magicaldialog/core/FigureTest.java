@@ -140,6 +140,13 @@ final class FigureTest {
     }
 
     @Test
+    void keepsTheBrightnessOfGraySkins() throws Exception {
+        final BufferedImage gray = new BufferedImage(64, 64, BufferedImage.TYPE_BYTE_GRAY);
+        gray.getRaster().setSample(8, 8, 0, 128);
+        assertEquals(0xFF808080, SkinImage.decode("s", png(gray)).image().getRGB(8, 8));
+    }
+
+    @Test
     void sendsEachSkinAsOneCharacter() throws Exception {
         final Design design = design(
             new Design.Element("card", ElementType.HOTSPOT, 0, 0, 80, 120, null, null, null, null, null, null, null, null),
