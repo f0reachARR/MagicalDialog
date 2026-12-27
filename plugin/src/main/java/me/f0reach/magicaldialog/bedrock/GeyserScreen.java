@@ -1,10 +1,14 @@
 package me.f0reach.magicaldialog.bedrock;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.stream.Stream;
 import me.f0reach.magicaldialog.core.DialogLibrary;
@@ -13,11 +17,13 @@ import me.f0reach.magicaldialog.core.bedrock.BedrockPack;
 import me.f0reach.magicaldialog.core.design.Design;
 import me.f0reach.magicaldialog.core.message.Text;
 import me.f0reach.magicaldialog.dialog.BedrockScreen;
+import me.f0reach.magicaldialog.dialog.OpenedInventory;
 import me.f0reach.magicaldialog.dialog.Session;
 import me.f0reach.magicaldialog.placeholder.PlayerContext;
 import me.f0reach.magicaldialog.web.HostedImages;
 import me.f0reach.magicaldialog.web.PublicAddress;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.plugin.Plugin;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.geyser.api.connection.GeyserConnection;
@@ -28,14 +34,35 @@ import org.geysermc.geyser.api.pack.ResourcePack;
 
 /** 同じサーバーで動く Geyser を通じて、統合版用のパックとフォームを送る。 */
 public final class GeyserScreen implements BedrockScreen, EventRegistrar {
+    /**
+     * 開きかけのフォームに次のフォームや「閉じる」を送ると、統合版のクライアントでは前のフォームが下に残る。
+     * 開き終わるまでの時間は分からないので、長めに取る。
+     */
+    private static final Duration OPENING = Duration.ofSeconds(1);
+    private static final long NANOS_PER_TICK = 50_000_000;
+
     private final Plugin plugin;
     private final DialogLibrary library;
     private final Path directory;
     private final FormSender forms = new FormSender();
     private final FigureImages figures;
     private final PublicAddress address;
+    /** まだ返事のないフォームと、送った時刻。 */
+    private final Cache<UUID, Long> unanswered = CacheBuilder.newBuilder().expireAfterWrite(OPENING.multipliedBy(3)).build();
     private volatile Clicks clicks;
     private Prepared prepared;
+
+    /** フォームを送ると決めた時点で出ていた画面。 */
+    private record Front(boolean form, InventoryView inventory) {
+        static Front of(final GeyserConnection connection, final Player player) {
+            return new Front(connection.hasFormOpen(), player.getOpenInventory());
+        }
+
+        /** その後に、コマンドや他のプラグインが別の画面を開いたか。 */
+        boolean isCovered(final GeyserConnection connection, final Player player) {
+            return !form && connection.hasFormOpen() || OpenedInventory.since(player, inventory);
+        }
+    }
 
     private record Prepared(String hash, ResourcePack pack) {
     }
@@ -103,10 +130,31 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
     /** Player の closeDialog は、Geyser が変換したダイアログにしか効かない。 */
     @Override
     public void close(final Player player) {
+        final Long sent = unanswered.getIfPresent(player.getUniqueId());
+        final long wait = ticksToOpen(sent);
+        if (wait == 0) {
+            closeForm(player);
+            return;
+        }
+        player.getScheduler().runDelayed(plugin, task -> {
+            // 待つ間に、プレイヤーが閉じたり別の画面が出たりしていることがある
+            if (sent.equals(unanswered.getIfPresent(player.getUniqueId()))) {
+                closeForm(player);
+            }
+        }, null, wait);
+    }
+
+    private static void closeForm(final Player player) {
         final GeyserConnection connection = GeyserApi.api().connectionByUuid(player.getUniqueId());
         if (connection != null) {
             connection.closeForm();
         }
+    }
+
+    /** 最後に送ったフォームが開き終わるまでの時間。 */
+    private static long ticksToOpen(final Long sent) {
+        final long rest = sent == null ? 0 : OPENING.toNanos() - (System.nanoTime() - sent);
+        return Math.max(0, Math.ceilDiv(rest, NANOS_PER_TICK));
     }
 
     @Override
@@ -124,29 +172,40 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
         if (connection == null) {
             return;
         }
+        final Front front = Front.of(connection, player);
         final List<FormSender.Image> pictures = form.pictures(context).stream().map(FormSender.Image::inPack).toList();
         if (form.figures().isEmpty()) {
-            send(connection, player, session, form, context, selected, pictures);
+            send(connection, player, session, form, context, selected, pictures, front);
             return;
         }
         final String host = address.urlFor(connection.joinAddress());
         figures.paths(player, form, context).thenAccept(paths -> player.getScheduler().run(plugin, task -> {
-            // スキンを待つ間に、別の画面を開いたり閉じたりしていることがある
-            if (clicks.isCurrent(player, session)) {
-                send(connection, player, session, form, context, selected,
-                    Stream.concat(paths.stream().map(path -> FormSender.Image.at(path.isEmpty() ? "" : host + path)),
-                        pictures.stream()).toList());
-            }
+            send(connection, player, session, form, context, selected,
+                Stream.concat(paths.stream().map(path -> FormSender.Image.at(path.isEmpty() ? "" : host + path)),
+                    pictures.stream()).toList(), front);
         }, null));
     }
 
+    /** 続けて描き直したときに画面が重ならないよう、少し待って、最後のものだけを送る。 */
     private void send(
         final GeyserConnection connection, final Player player, final Session session, final BedrockForm form,
-        final PlayerContext context, final String selected, final List<FormSender.Image> images
+        final PlayerContext context, final String selected, final List<FormSender.Image> images,
+        final Front front
     ) {
-        forms.send(connection, form.title(context, selected), form.entries(context), images,
-            index -> player.getScheduler().run(plugin,
-                task -> clicked(player, session, form, context, selected, index), null));
+        final UUID id = player.getUniqueId();
+        player.getScheduler().runDelayed(plugin, sending -> {
+            // 待つ間に、別の画面を開いたり閉じたりしていることがある
+            if (!clicks.isCurrent(player, session) || front.isCovered(connection, player)) {
+                return;
+            }
+            final Long sent = System.nanoTime();
+            unanswered.put(id, sent);
+            forms.send(connection, form.title(context, selected), form.entries(context), images, index -> {
+                unanswered.asMap().remove(id, sent);
+                player.getScheduler().run(plugin,
+                    task -> clicked(player, session, form, context, selected, index), null);
+            }, () -> unanswered.asMap().remove(id, sent));
+        }, null, Math.max(1, ticksToOpen(unanswered.getIfPresent(id))));
     }
 
     private void clicked(

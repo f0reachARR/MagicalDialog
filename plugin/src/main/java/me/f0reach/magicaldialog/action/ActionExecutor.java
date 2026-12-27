@@ -1,5 +1,6 @@
 package me.f0reach.magicaldialog.action;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import me.f0reach.magicaldialog.api.DialogActionEvent;
@@ -9,6 +10,7 @@ import me.f0reach.magicaldialog.core.design.Design;
 import me.f0reach.magicaldialog.core.message.Text;
 import me.f0reach.magicaldialog.core.text.Template;
 import me.f0reach.magicaldialog.dialog.DialogService;
+import me.f0reach.magicaldialog.dialog.OpenedInventory;
 import me.f0reach.magicaldialog.dialog.Session;
 import me.f0reach.magicaldialog.placeholder.PlayerContext;
 import org.bukkit.Bukkit;
@@ -74,26 +76,20 @@ public final class ActionExecutor {
         }
         fire(player, session, action, context);
         final InventoryView before = player.getOpenInventory();
+        final AtomicBoolean deferred = new AtomicBoolean();
         try {
-            handler.accept(new Click(service, session, player, action.value(), context.inputs()));
+            handler.accept(new Click(service, session, player, action.value(), context.inputs(), deferred));
         } catch (final RuntimeException | LinkageError e) {
             plugin.getLogger().log(Level.WARNING, Text.BEHAVIOR_FAILED.of(
                 session.bound().owner().getName(), session.dialogId()).toString(), e);
+            // 失敗した処理は、後から描き直さない
+            deferred.set(false);
         }
         // 別の画面を開いたり閉じたりしていなければ描き直す。統合版では、押した時点で画面が閉じている
-        if (session.dialog().design().inputs().isEmpty() && !hasOpenedInventory(player, before)
+        if (!deferred.get() && session.dialog().design().inputs().isEmpty() && !OpenedInventory.since(player, before)
             && service.isShown(player, session) && !service.isOpening(player)) {
             service.redraw(player, session);
         }
-    }
-
-    /** チェスト型のメニューからダイアログを開くと、サーバーではそのメニューが開いたままなので、変わったかどうかで見分ける。 */
-    private static boolean hasOpenedInventory(final Player player, final InventoryView before) {
-        final InventoryView now = player.getOpenInventory();
-        return switch (now.getType()) {
-            case CRAFTING, CREATIVE -> false;
-            default -> now != before;
-        };
     }
 
     /** コマンドなどが開いた画面を上書きしないよう、画面の操作は実行の前に済ませる。 */

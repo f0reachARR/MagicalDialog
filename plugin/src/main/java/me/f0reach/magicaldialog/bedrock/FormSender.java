@@ -24,6 +24,7 @@ final class FormSender {
     private final Object url;
     private final Object path;
     private final Method onResult;
+    private final Method onClosed;
     private final Method build;
     private final Method clickedButton;
 
@@ -58,6 +59,7 @@ final class FormSender {
             path = type.getMethod("valueOf", String.class).invoke(null, "PATH");
             imageButton = builder.getMethod("button", String.class, type, String.class);
             onResult = builder.getMethod("validResultHandler", Consumer.class);
+            onClosed = builder.getMethod("closedOrInvalidResultHandler", Runnable.class);
             build = builder.getMethod("build");
             clickedButton = Class.forName("org.geysermc.cumulus.response.SimpleFormResponse", true, loader)
                 .getMethod("clickedButtonId");
@@ -69,10 +71,11 @@ final class FormSender {
     /**
      * @param images  buttons の後ろに並べる画像
      * @param clicked 押されたボタンの番号。Geyser のスレッドで呼ばれる
+     * @param closed  何も押されずに閉じたとき。Geyser のスレッドで呼ばれる
      */
     void send(
         final GeyserConnection connection, final String heading, final List<String> buttons, final List<Image> images,
-        final IntConsumer clicked
+        final IntConsumer clicked, final Runnable closed
     ) {
         final Object builder = call(create, null);
         call(title, builder, heading);
@@ -87,6 +90,7 @@ final class FormSender {
         }
         final Consumer<Object> handler = response -> clicked.accept((int) call(clickedButton, response));
         call(onResult, builder, handler);
+        call(onClosed, builder, closed);
         call(send, connection, call(build, builder));
     }
 

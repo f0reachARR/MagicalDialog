@@ -98,20 +98,27 @@ test('後から終わる処理の結果も画面に出て、元のページに�
   const confirm = await player.show()
   assert.ok(confirm.texts.includes('Buy Aquamarine for 45?') && confirm.texts.includes('You have 50 coins'), confirm.texts.join())
   player.press(DEMO_CONFIRM.yes)
-  // 押した直後の描き直しと、処理が終わった後の描き直し
-  assert.ok((await player.show()).texts.includes('You have 50 coins'))
+  // 押した直後の古い画面は出さず、処理が終わってから 1 回だけ出す
   assert.ok((await player.show()).texts.includes('You have 5 coins'))
+  await player.nothingMore()
   player.press(DEMO_CONFIRM.no)
   const shop = demo(await player.show())
   assert.deepEqual([shop.balance, shop.page], ['5 coins', '2 / 2'])
 })
 
-test('描き直した後の画面も、後から閉じられる', async () => {
-  // 残高が足りないので、購入に失敗して閉じる
+test('後から終わる処理が失敗して閉じると、画面は出ない', async () => {
+  // 残高が足りない
   await player.open('demo-confirm', 'gem=emerald name=Emerald price=80')
   player.press(DEMO_CONFIRM.yes)
-  await player.show()
-  await player.closed()
+  await player.told(/You cannot afford this/)
+  await player.nothingMore()
+})
+
+test('続けて開いても、画面を重ねず最後のものだけを出す', async () => {
+  await player.open('shop', 'page=1')
+  server.run('magicaldialog open shop Alex page=2')
+  assert.equal((await player.open('shop', 'page=3')).texts.at(-1), 'Alex page 3')
+  await player.nothingMore()
 })
 
 test('プラグインの画面を保存すると、保存した見た目に同じ処理が付く', async () => {
@@ -130,6 +137,18 @@ test('デザイナーから保存した内容が、すぐ反映される', async
   design.elements.find((e) => e.id === 'text').text = 'New {arg:item}'
   assert.equal((await server.api('PUT', 'api/dialogs/confirm', { design, baked: {} })).status, 200)
   assert.equal((await player.open('confirm', 'item=bow')).texts.at(-1), 'New bow')
+})
+
+test('コマンドが開いた別の画面に、元の画面を重ねない', async () => {
+  const design = await (await server.api('GET', 'api/dialogs/confirm')).json()
+  const command = 'dialog show Alex {type:"minecraft:notice",title:"Foreign"}'
+  design.elements.find((e) => e.action?.type === 'command').action = { type: 'command', value: command, close: false }
+  assert.equal((await server.api('PUT', 'api/dialogs/confirm', { design, baked: {} })).status, 200)
+  await server.ask('op Alex', /Made Alex a server operator/)
+  await player.open('confirm', 'item=bow')
+  player.press(CONFIRM.yes)
+  assert.match((await player.show()).title, /Foreign/)
+  await player.nothingMore()
 })
 
 test('ログに例外が出ていない', () => {
