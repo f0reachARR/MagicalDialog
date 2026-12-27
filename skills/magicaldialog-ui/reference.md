@@ -52,7 +52,7 @@ An image can have `action`, `tooltip`, or `hoverOf`.
 
 - `src`: a skin file, 64x64px or 64x32px in the old layout. Or `player`: the name of the player whose skin to use, which may contain values such as `{arg:name}`. With neither, it is the player who opens the dialog.
 - `spin`: `true` turns it around, once every 2.4 seconds. Default `false`.
-- `w` and `h` are required. The figure is centered and as large as fits; use sizes such as 70x112 or 50x80, because the height moves in steps of 16 (10 for the width) up to 240, and the position in steps of 4.
+- `w` and `h` are required. The figure is centered and as large as fits; its shape is always 5:8, so use sizes such as 70x112 or 50x80. It is moved inside if it would stick out of the canvas.
 - It may have `action`, `tooltip` or `hoverOf`, like an image. At most 32 in a dialog.
 - Figures are in front of all images of the same state. A `player` skin is not shown on Bedrock. Java clients that do not support hover images show no figures at all, so write the name of the character somewhere.
 

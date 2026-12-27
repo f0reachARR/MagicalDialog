@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import me.f0reach.magicaldialog.core.design.Design;
 import me.f0reach.magicaldialog.core.design.InvalidDesignException;
+import me.f0reach.magicaldialog.core.figure.FigureSprite;
+import me.f0reach.magicaldialog.core.figure.FigureTable;
 import me.f0reach.magicaldialog.core.figure.SkinImage;
 import net.kyori.adventure.key.Key;
 
@@ -21,6 +23,7 @@ public final class PackBuilder {
     public static final Key TEXT_FONT = Key.key(NAMESPACE, "text");
 
     private final ResourcePack pack = new ResourcePack();
+    private final FigureTable figures = new FigureTable();
     private final boolean hoverEffects;
     private boolean usesHover;
 
@@ -57,16 +60,20 @@ public final class PackBuilder {
                 usesHover = true;
             }
         }
+        final Map<String, FigureSprite> sprites = new HashMap<>();
         for (final Design.Element element : design.elements()) {
-            usesHover |= hoverEffects && element.isFigure();
+            if (element.isFigure() && hoverEffects) {
+                sprites.put(element.id(), figures.add(design, element));
+                usesHover = true;
+            }
         }
         final Map<String, CompiledDialog.PackedSkin> skins = new HashMap<>();
         for (final String key : design.skins()) {
-            final byte[] png = source.read(key);
+            final SkinImage skin = SkinImage.decode(key, source.read(key));
             final Key texture = Key.key(NAMESPACE, "skin/" + design.id() + "/" + key);
-            skins.put(key, new CompiledDialog.PackedSkin(texture, SkinImage.decode(key, png).slim()));
+            skins.put(key, new CompiledDialog.PackedSkin(texture, skin.slim()));
             if (hoverEffects) {
-                pack.put("assets/" + NAMESPACE + "/textures/" + texture.value() + ".png", png);
+                pack.put("assets/" + NAMESPACE + "/textures/" + texture.value() + ".png", skin.png());
             }
         }
         final Map<String, List<Glyph>> hits = new LinkedHashMap<>();
@@ -77,7 +84,7 @@ public final class PackBuilder {
                 hits.put(element.id(), sheet.hit(element));
             }
         }
-        return new CompiledDialog(design, sheet.finish(), List.copyOf(layers), hovers, hits, skins);
+        return new CompiledDialog(design, sheet.finish(), List.copyOf(layers), hovers, hits, skins, sprites);
     }
 
     public byte[] build() {
@@ -89,7 +96,7 @@ public final class PackBuilder {
         final JsonObject meta = new JsonObject();
         meta.add("pack", description);
         if (usesHover) {
-            meta.add("overlays", HoverShader.install(pack));
+            meta.add("overlays", HoverShader.install(pack, figures));
         }
         pack.json("pack.mcmeta", meta);
         return pack.zip();

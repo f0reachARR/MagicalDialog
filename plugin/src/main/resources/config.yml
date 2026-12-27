@@ -21,10 +21,10 @@ pack:
 # If true, anyone with a designer link can set up arbitrary console commands.
 console-actions: false
 
-# Allow images and descriptions that appear elsewhere on the canvas while hovering.
+# Allow images and descriptions that appear elsewhere on the canvas while hovering, and skins in 3D.
 # The pack then includes a text shader, but only if a dialog uses this feature.
 # Set to false if it conflicts with another resource pack that changes the text shader.
-# Elements then show a normal tooltip instead.
+# Elements then show a normal tooltip instead, and skins in 3D are not shown.
 hover-effects: true
 
 # [Experimental] Show the same graphics to Bedrock Edition players when Geyser runs on this server.

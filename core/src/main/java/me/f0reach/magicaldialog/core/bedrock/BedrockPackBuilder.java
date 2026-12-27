@@ -67,8 +67,23 @@ public final class BedrockPackBuilder {
     private final JsonArray roots = new JsonArray();
     private final Map<String, BedrockForm> forms = new TreeMap<>();
 
+    /** 描くのに時間がかかるので、前に作ったものを使い回す。 */
+    private final Map<String, byte[]> previousStrips;
+    private final Map<String, byte[]> strips = new HashMap<>();
+
     public BedrockPackBuilder() {
+        this(Map.of());
+    }
+
+    /** @param previousStrips 前回の {@link #strips()} */
+    public BedrockPackBuilder(final Map<String, byte[]> previousStrips) {
+        this.previousStrips = previousStrips;
         screens.addProperty("namespace", UI);
+    }
+
+    /** 今回使った、立体のコマの画像。 */
+    public Map<String, byte[]> strips() {
+        return strips;
     }
 
     /** 入力欄と標準ボタンは差し替えの対象外。Geyser の変換に任せる。 */
@@ -86,11 +101,11 @@ public final class BedrockPackBuilder {
             digest.update(png);
             images.add(png);
         }
-        final Map<String, FigureRenderer> skins = new HashMap<>();
+        final Map<String, SkinImage> skins = new HashMap<>();
         for (final String key : design.skins()) {
             final byte[] png = source.read(key);
             digest.update(png);
-            skins.put(key, new FigureRenderer(SkinImage.decode(key, png)));
+            skins.put(key, SkinImage.decode(key, png));
         }
         final int hash = ByteBuffer.wrap(digest.digest()).getInt();
         final BedrockForm form = form(design, BedrockForm.marker(hash));
@@ -121,19 +136,26 @@ public final class BedrockPackBuilder {
 
     /** パックは全員に共通なので、名前で決まるスキンは描けない。 */
     private Optional<Picture> figure(
-        final Design design, final Design.Element element, final FigureRenderer renderer, final String texture
+        final Design design, final Design.Element element, final SkinImage skin, final String texture
     ) throws IOException {
         final FigureSprite.Frame frame = FigureSprite.frame(design, element);
         final Design.Layer layer = new Design.Layer(element.id(), frame.x(), frame.y(), frame.w(), frame.h(),
             element.when() == null ? null : element.id(), element.hoverOf(),
             element.isSpinning() ? FIGURE_FRAMES : 1, FIGURE_FRAME_TICKS);
-        if (renderer == null) {
+        if (skin == null) {
             return element.isViewer() ? Optional.of(new Picture(layer, null)) : Optional.empty();
         }
-        final ByteArrayOutputStream png = new ByteArrayOutputStream();
-        ImageIO.write(renderer.strip(layer.frames(), frameWidth(layer, design.scale()), frameHeight(layer, design.scale()),
-            layer.isAnimated() ? GUTTER : 0), "png", png);
-        pack.put(texture + ".png", png.toByteArray());
+        final int w = frameWidth(layer, design.scale());
+        final int h = frameHeight(layer, design.scale());
+        final String key = layer.frames() + "x" + w + "x" + h + ":" + HexFormat.of().formatHex(digest("SHA-256").digest(skin.png()));
+        byte[] png = strips.getOrDefault(key, previousStrips.get(key));
+        if (png == null) {
+            final ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ImageIO.write(new FigureRenderer(skin).strip(layer.frames(), w, h, layer.isAnimated() ? GUTTER : 0), "png", out);
+            png = out.toByteArray();
+        }
+        strips.put(key, png);
+        pack.put(texture + ".png", png);
         if (layer.isAnimated()) {
             screens.add(animationName(texture), animation(layer, design.scale()));
         }

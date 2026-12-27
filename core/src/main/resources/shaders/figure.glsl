@@ -1,49 +1,7 @@
-// プレイヤーの顔を出すための文字を横取りし、同じスキン画像から全身を立体として描く。
-// 頂点シェーダーが枠を定位置に置き、フラグメントシェーダーが画素ごとに視線と箱の交点を求める。
-// 影の色への詰め方は FigureSprite.java に対応する。
+// スキン画像から全身を立体として描く。画素ごとに視線と箱の交点を求める。デザイナーの表示にも使う。
 
 const vec2 MAGICALDIALOG_FIGURE_VIEW = vec2(22.5, 36.0); // 枠に収める範囲。スキンの 1 画素が 1
 const float MAGICALDIALOG_TURN_TICKS = 48.0;             // 24000 の約数にすると、時刻が 0 に戻っても飛ばない
-
-// 影の色を継いだだけの普通の顔文字を、情報と取り違えないための判定。名前付きの色とその影だけでできた色を弾く。
-bool magicaldialog_plain(ivec3 rgb) {
-    ivec3 rest = rgb % 85;
-    ivec3 shade = rgb % 21;
-    return all(bvec3(rest.r * shade.r == 0, rest.g * shade.g == 0, rest.b * shade.b == 0));
-}
-
-// 0: 関係のない文字、1: 立体を描く枠、2: 消す文字
-// figure は枠の中の位置と、描き方（1 + 細腕 1 + 回転 2）
-int magicaldialog_figure_vertex(
-    vec4 color, vec2 uv, mat4 projection, sampler2D skin, out vec2 position, out vec3 figure
-) {
-    position = vec2(0.0);
-    figure = vec3(0.0);
-    vec2 corner = uv * 8.0 - 1.0; // 顔は 64x64 の (8, 8) から 8x8
-    if (textureSize(skin, 0) != ivec2(64) || any(greaterThan(abs(corner - round(corner)), vec2(0.001)))
-        || any(notEqual(clamp(round(corner), 0.0, 1.0), round(corner)))) {
-        return 0;
-    }
-    corner = round(corner);
-    ivec4 bits = ivec4(round(color * 255.0));
-    if (bits == ivec4(0x8A, 0x6D, 0x3C, 0xFF)) {
-        return 2;
-    }
-    if (bits.a < 128 || bits.a == 255 || magicaldialog_plain(bits.rgb)) {
-        return 0;
-    }
-    int x = (((bits.a & 1) << 7) | (bits.r >> 1)) * 4 - 512;
-    int y = (((bits.r & 1) << 6) | (bits.g >> 2)) * 4;
-    int content = ((bits.g & 3) << 8) | bits.b;
-    float height = float(((bits.a >> 1) & 15) + 1) * 16.0;
-
-    vec2 screen = ceil(2.0 / abs(vec2(projection[0][0], projection[1][1])) - 0.001);
-    float top = max(33.0, min(63.0, screen.y - 5.0 - float(content)));
-    float width = height * MAGICALDIALOG_FIGURE_VIEW.x / MAGICALDIALOG_FIGURE_VIEW.y;
-    position = vec2(floor(screen.x / 2.0) + float(x) + (corner.x - 0.5) * width, top + float(y) + corner.y * height);
-    figure = vec3((corner - 0.5) * vec2(1.0, -1.0) * MAGICALDIALOG_FIGURE_VIEW, float(1 + ((bits.a >> 5) & 3)));
-    return 1;
-}
 
 // 箱の面の上の点 q（0 から 1）に当たる、スキン画像の色。展開図はどの部位も同じ並び。
 vec4 magicaldialog_face(sampler2D skin, ivec2 origin, ivec3 size, vec3 normal, vec3 q) {

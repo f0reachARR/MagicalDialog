@@ -41,13 +41,12 @@ def new_layout(skin):
     """Return an RGBA skin in the square layout, and whether its arms are slim."""
     if skin.height == skin.width:
         return skin, is_slim(skin)
-    # Old layout: the left limbs are mirrored from the right ones, and an opaque hat area means no hat
+    # Old layout: the left limbs are mirrored from the right ones, and a right half without holes means no hat
     k = skin.width // 64
     out = Image.new("RGBA", (skin.width, skin.width))
     out.paste(skin, (0, 0))
-    hat = (32 * k, 0, 64 * k, 16 * k)
-    if skin.getchannel("A").crop(hat).getextrema()[0] == 255:
-        out.paste((0, 0, 0, 0), hat)
+    if skin.getchannel("A").crop((32 * k, 0, 64 * k, 32 * k)).getextrema()[0] >= 128:
+        out.paste((0, 0, 0, 0), (32 * k, 0, 64 * k, 16 * k))
     for (sx, sy), (tx, ty) in (((0, 16), (16, 48)), ((40, 16), (32, 48))):
         # source x, target x, y, width, height of each face; the two sides change places
         for fx, gx, fy, w, h in ((4, 4, 0, 4, 4), (8, 8, 0, 4, 4), (0, 8, 4, 4, 12), (4, 4, 4, 4, 12), (8, 0, 4, 4, 12),

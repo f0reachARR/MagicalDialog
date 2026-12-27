@@ -9,6 +9,7 @@ This script never draws artwork. It only places the PNG files named in the desig
 import argparse
 import base64
 import io
+import functools
 import json
 import math
 import re
@@ -95,31 +96,35 @@ def load_image(e, design, folder, where):
 
 
 def figure_frame(d, e):
-    """Where the game draws a figure: as large as fits, in the steps that can be sent to the client."""
-    clamp, rounded = lambda v, low, high: min(high, max(low, v)), lambda v: math.floor(v + 0.5)
-    steps = clamp(min(e["h"] // 16, e["w"] // 10), 1, 15)
-    from_center = clamp(rounded((e["x"] + e["w"] / 2 - d["width"] / 2) / 4), -128, 127)
-    top = clamp(rounded((e["y"] + (e["h"] - steps * 16) / 2) / 4), 0, 127)
-    return d["width"] // 2 + from_center * 4 - steps * 5, top * 4, steps * 10, steps * 16
+    """Where the game draws a figure: 8:5, as large as fits, centered in the element and inside the canvas."""
+    steps = max(1, min(min(e["h"], d["height"]) // 8, min(e["w"], d["width"]) // 5))
+    w, h = steps * 5, steps * 8
+    return (min(max(e["x"] + (e["w"] - w) // 2, 0), d["width"] - w),
+            min(max(e["y"] + (e["h"] - h) // 2, 0), d["height"] - h), w, h)
 
 
 def load_figure(e, d, folder, where):
-    """Return (embedded file or None, skin in the 64x64 layout or None, picture for the preview)."""
+    """Return the embedded skin file, or None if the skin depends on the player."""
     require("src" not in e or "player" not in e, f"{where}: give src or player, not both")
     require(isinstance(e.get("player", ""), str), f"{where}: player must be a name")
     require(type(e.get("spin", False)) is bool, f"{where}: spin must be true or false")
-    data = skin = None
-    slim, shown = False, figures.sample_skin()
-    if "src" in e:
-        data, image = load_image(e, d, folder, where)
-        require(image.width == 64 and image.height in (32, 64),
-                f"{where}: {e['src']} is {image.width}x{image.height}px, but a skin is 64x64px, or 64x32px in the old layout")
-        skin, slim = figures.new_layout(image)
-        shown = skin.copy()
-        figures.make_solid(shown)
-    _, _, w, h = figure_frame(d, e)
-    size = (w * d["scale"], h * d["scale"])
-    return data, skin, figures.render(shown, size, math.radians(-25), math.radians(14), slim, 36)
+    if "src" not in e:
+        return None
+    data, image = load_image(e, d, folder, where)
+    require(image.width == 64 and image.height in (32, 64),
+            f"{where}: {e['src']} is {image.width}x{image.height}px, but a skin is 64x64px, or 64x32px in the old layout")
+    return data
+
+
+@functools.lru_cache(maxsize=None)
+def draw_figure(data, size):
+    """Drawing takes a while, and still and turning figures often share the same picture."""
+    skin, slim = figures.sample_skin(), False
+    if data:
+        skin, slim = figures.new_layout(Image.open(io.BytesIO(data)).convert("RGBA"))
+        skin = skin.copy()
+        figures.make_solid(skin)
+    return figures.render(skin, size, math.radians(-25), math.radians(14), slim, 36)
 
 
 def check_animation(e, where):
@@ -193,10 +198,9 @@ def load(path):
             images[e["src"]] = "data:image/png;base64," + base64.b64encode(data).decode()
             e.update(fit="stretch", pixelated=True)
         if kind == "figure":
-            data, skin, art[e["id"], 0] = load_figure(e, d, path.parent, where)
+            data = art[e["id"], "skin"] = load_figure(e, d, path.parent, where)
             if data:
                 images[e["src"]] = "data:image/png;base64," + base64.b64encode(data).decode()
-                art[e["id"], "skin"] = skin
             elif str(e.get("player", "")).strip():
                 warnings.append(f"{where}: a skin chosen by player name is not shown on Bedrock Edition")
         if kind == "live":
@@ -208,7 +212,7 @@ def load(path):
             e.setdefault("shadow", True)
             require("hoverOf" not in e, f"{where}: only images and figures can be shown on hover")
             require("action" not in e and "tooltip" not in e, f"{where}: put a hotspot over the text instead")
-        for key in ("text", "tooltip"):
+        for key in ("text", "tooltip", "player"):
             require("§" not in str(e.get(key, "")), f"{where}: § codes do not work. Use MiniMessage tags")
         if "action" in e:
             e["action"] = check_action(e["action"], where)
@@ -217,7 +221,8 @@ def load(path):
             require(e["when"].get("type") in ("permission", "equals", "notEquals"), f"{where}: bad condition type")
             e["when"] = {"left": "", "right": "", **e["when"]}
         if e["x"] < 0 or e["y"] < 0 or e["x"] + e["w"] > width or e["y"] + e["h"] > height:
-            warnings.append(f"{where}: part of it is outside the canvas and will be cut off")
+            warnings.append(f"{where}: part of it is outside the canvas and will be "
+                            + ("moved inside" if kind == "figure" else "cut off"))
         elements.append(e)
 
     by_id = {e["id"]: e for e in elements}
@@ -225,7 +230,7 @@ def load(path):
         if "hoverOf" in e:
             target = by_id.get(e["hoverOf"])
             require(target and target["type"] != "live" and "hoverOf" not in target,
-                    f"element {e['id']}: hoverOf must name an image or hotspot that is always shown")
+                    f"element {e['id']}: hoverOf must name an image, figure or hotspot that is always shown")
             require("action" not in e and "tooltip" not in e, f"element {e['id']}: a hover image cannot be clicked")
 
     require(sum(e["type"] == "figure" for e in elements) <= MAX_FIGURES, f"at most {MAX_FIGURES} figures are allowed")
@@ -257,7 +262,7 @@ def load(path):
     if inputs or buttons:
         warnings.append("inputs and buttons hide all artwork on Bedrock Edition")
     texts = [(f"element {e['id']}", v) for e in elements
-             for v in (e.get("text"), e.get("tooltip"), e.get("action", {}).get("value"), *e.get("when", {}).values())]
+             for v in (e.get("text"), e.get("tooltip"), e.get("player"), e.get("action", {}).get("value"), *e.get("when", {}).values())]
     texts += [(f"button {i}", v) for i, b in enumerate(buttons) for v in (b["label"], b["tooltip"], b["action"]["value"])]
     actions = [x["action"] for x in elements + buttons if "action" in x]
     texts += [("args of an action", v) for a in actions for v in a.get("args", {}).values()]
@@ -297,9 +302,9 @@ def with_figures(canvas, d, art, elements):
     """Figures are drawn by the game in front of all images of the same state."""
     for e in elements:
         if e["type"] == "figure":
-            x, y, _, _ = figure_frame(d, e)
+            x, y, w, h = figure_frame(d, e)
             layer = Image.new("RGBA", canvas.size)
-            layer.paste(art[e["id"], 0], (x * d["scale"], y * d["scale"]))
+            layer.paste(draw_figure(art[e["id"], "skin"], (w * d["scale"], h * d["scale"])), (x * d["scale"], y * d["scale"]))
             canvas = Image.alpha_composite(canvas, layer)
     return canvas
 
@@ -309,7 +314,7 @@ def add_skins(d, art, baked):
     keys = {}
     for e in d["elements"]:
         e.pop("skin", None)
-        if (e["id"], "skin") in art:
+        if art.get((e["id"], "skin")):
             if e["src"] not in keys:
                 keys[e["src"]] = f"s{len(keys)}"
                 baked[keys[e["src"]]] = art[e["id"], "skin"]
@@ -483,8 +488,8 @@ def preview(d, art, out, viewer, font_path):
             if e.get("frames", 1) == 1:
                 continue
             box = tuple(v * scale for v in (e["x"], e["y"], e["x"] + e["w"], e["y"] + e["h"]))
-            views = [Image.alpha_composite(base, paste(d, art, shown(hover), i)).crop(box).convert("RGB")
-                     for i in range(e["frames"])]
+            views = [with_figures(Image.alpha_composite(base, paste(d, art, shown(hover), i)), d, art,
+                                  shown(hover, "figure")).crop(box).convert("RGB") for i in range(e["frames"])]
             columns = min(8, len(views))
             sheet = Image.new("RGB", (box[2] - box[0], box[3] - box[1]), "black")
             sheet = sheet.resize((sheet.width * columns, sheet.height * -(-len(views) // columns)))
@@ -510,7 +515,9 @@ def build(d, art, out, force):
         shutil.rmtree(target / "baked")
     (target / "baked").mkdir(parents=True)
     for key, image in baked.items():
-        image.save(target / "baked" / f"{key}.png")
+        file = target / "baked" / f"{key}.png"
+        # Skins are passed on unchanged; the server converts the old layout
+        file.write_bytes(image) if isinstance(image, bytes) else image.save(file)
     (target / "design.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     print(f"Built {target}")
     actions = [x["action"] for x in d["elements"] + d["buttons"] if "action" in x]

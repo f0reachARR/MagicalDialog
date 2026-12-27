@@ -100,15 +100,15 @@ The connection is plain HTTP. To edit over the internet, put it behind an HTTPS 
 Clients only send the ID of the element that was clicked, so they cannot choose the command.
 However, players decide what `{input:...}` contains, so be careful when you use it in a command.
 
-**Resource packs.** Hover effects replace the vanilla text shader.
-They conflict with other packs that do the same. If that happens, set `hover-effects` to `false`.
-If no dialog uses hover effects, the shader is not included.
+**Resource packs.** Hover effects and 3D skins replace the vanilla text shader.
+They conflict with other packs that do the same. If that happens, set `hover-effects` to `false`. 3D skins are then not shown at all.
+If no dialog uses hover effects or 3D skins, the shader is not included.
 
 ## Limitations
 
 - Hover effects work on 26.2, 26.3, 26.4 and 26.4.1 clients. Other versions show the element's tooltip instead.
 - Images can only be animated in hover elements. They loop and may start at any frame. On Bedrock Edition they look softer when there are many frames.
-- 3D skins are for player skins only, not for other models. On Bedrock Edition, skins from a file are shown frame by frame, and skins chosen by player name are not shown. If the server does not know the skin of an offline player, the arms are drawn wide.
+- 3D skins are for player skins only, not for other models. Java clients of other versions do not show them. On Bedrock Edition, skins from a file are shown frame by frame, and skins chosen by player name are not shown. If the server does not know the skin of an offline player, the arms are drawn wide.
 - Hover elements cannot contain live text. They are also misplaced while a dialog is scrolled.
 - With advanced tooltips (F3+H) on, an item ID appears next to the cursor while hovering.
 - Images cannot be placed on top of live text.

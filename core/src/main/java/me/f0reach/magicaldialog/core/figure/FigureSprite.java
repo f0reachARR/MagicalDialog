@@ -3,42 +3,40 @@ package me.f0reach.magicaldialog.core.figure;
 import me.f0reach.magicaldialog.core.design.Design;
 
 /**
- * スキンを立体で描く 1 文字。プレイヤーの顔を出す文字として送り、{@code figure.glsl} が全身に置き換える。
+ * スキンを立体で描く 1 文字。プレイヤーの顔を出す文字として送り、シェーダーが全身に置き換える。
  *
- * <p>文字色は 24 ビットしかなく情報が収まらないので、影の色 32 ビットに詰め、影のほうを描かせる。
- * 上位から順に、目印 1、回転 1、細腕 1、高さ 4、横位置 8、縦位置 7、中身の高さ 10 ビット。
- * 不透明度が 255 だと普通の影と区別できないので、高さは 15 段階までにする。
+ * <p>位置と大きさは文字色に収まらないので、パックに入れた表（{@link FigureTable}）に置き、番号で指す。
+ * 影の色なら不透明度まで自由に選べるので、影のほうを描かせて本体は消す。{@code figure_place.glsl} と揃えること。
+ *
+ * @param index 表の何番目か
  */
-public final class FigureSprite {
+public record FigureSprite(int index, boolean spin) {
     /** 本体の文字色。シェーダーはこの色の顔を描かない。 */
     public static final int HIDDEN = 0x8A6D3C;
-    private static final int GRID = 4;
-    private static final int HEIGHT_STEP = 16;
-    /** 高さ 1 段階あたりの幅。縦横比はシェーダーの MAGICALDIALOG_FIGURE_VIEW と揃える。 */
-    private static final int WIDTH_STEP = 10;
-    private static final int MAX_STEPS = 15;
-    private static final int MAX_CONTENT = 1023;
+    static final int MAX_INDEX = 2047;
+    /** 不透明度、赤、緑の上位 3 ビット。残りは回転 1、細腕 1、番号 11 ビット。 */
+    private static final int MARKER = 0x9D6BA000;
 
-    /** キャンバス上の枠。詰められる刻みに丸めてある。 */
+    /** 高さ 8 に対して幅 5。シェーダーの MAGICALDIALOG_FIGURE_VIEW の比と揃える。 */
+    private static final int HEIGHT_STEP = 8;
+    private static final int WIDTH_STEP = 5;
+
+    /** キャンバス上の枠。 */
     public record Frame(int x, int y, int w, int h) {
     }
 
-    private FigureSprite() {
-    }
-
-    /** 要素の枠に収まる最大の大きさで、中央に置く。 */
+    /** 要素の枠に収まる最大の大きさで、中央に置く。キャンバスからはみ出す分は内側へ寄せる。 */
     public static Frame frame(final Design design, final Design.Element e) {
-        final int steps = Math.clamp(Math.min(e.h() / HEIGHT_STEP, e.w() / WIDTH_STEP), 1, MAX_STEPS);
-        final int fromCenter = Math.clamp(Math.round((e.x() + e.w() / 2f - design.width() / 2f) / GRID), -128, 127);
-        final int top = Math.clamp(Math.round((e.y() + (e.h() - steps * HEIGHT_STEP) / 2f) / GRID), 0, 127);
+        final int steps = Math.max(1, Math.min(
+            Math.min(e.h(), design.height()) / HEIGHT_STEP, Math.min(e.w(), design.width()) / WIDTH_STEP));
         final int w = steps * WIDTH_STEP;
-        return new Frame(design.width() / 2 + fromCenter * GRID - w / 2, top * GRID, w, steps * HEIGHT_STEP);
+        final int h = steps * HEIGHT_STEP;
+        return new Frame(
+            Math.clamp(e.x() + Math.floorDiv(e.w() - w, 2), 0, design.width() - w),
+            Math.clamp(e.y() + Math.floorDiv(e.h() - h, 2), 0, design.height() - h), w, h);
     }
 
-    public static int shadow(final Design design, final Design.Element e, final boolean slim) {
-        final Frame frame = frame(design, e);
-        final int fromCenter = (frame.x() + frame.w() / 2 - design.width() / 2) / GRID;
-        return 1 << 31 | (e.isSpinning() ? 1 << 30 : 0) | (slim ? 1 << 29 : 0) | frame.h() / HEIGHT_STEP - 1 << 25
-            | fromCenter + 128 << 17 | frame.y() / GRID << 10 | Math.min(design.contentHeight(), MAX_CONTENT);
+    public int shadow(final boolean slim) {
+        return MARKER | (spin ? 1 << 12 : 0) | (slim ? 1 << 11 : 0) | index;
     }
 }

@@ -149,13 +149,12 @@ public final class CanvasComposer {
         final CompiledDialog dialog, final String hoverOf, final Predicate<Design.Element> visible,
         final Interactions interactions
     ) {
-        final Design design = dialog.design();
-        return design.elements().stream()
-            .filter(e -> e.isFigure() && Objects.equals(e.hoverOf(), hoverOf) && visible.test(e))
+        return dialog.design().elements().stream()
+            .filter(e -> dialog.figures().containsKey(e.id()) && Objects.equals(e.hoverOf(), hoverOf) && visible.test(e))
             // 帽子を含めると四角形が 2 枚になり、同じ立体が二重に描かれる
             .flatMap(e -> Stream.ofNullable(skin(dialog, e, interactions))
                 .map(skin -> Component.object(skin.head().toBuilder().hat(false).build()).style(Style.style(TextColor.color(FigureSprite.HIDDEN))
-                    .shadowColor(ShadowColor.shadowColor(FigureSprite.shadow(design, e, skin.slim()))))));
+                    .shadowColor(ShadowColor.shadowColor(dialog.figures().get(e.id()).shadow(skin.slim()))))));
     }
 
     private static Skin skin(final CompiledDialog dialog, final Design.Element e, final Interactions interactions) {

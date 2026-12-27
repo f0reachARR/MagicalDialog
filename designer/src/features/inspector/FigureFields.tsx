@@ -4,6 +4,7 @@ import { FilePicker } from '../../components/FilePicker'
 import { Section } from '../../components/Section'
 import { MAX_FIGURES } from '../../model/figure'
 import { patchElement } from '../../store/editor'
+import { useWorkspace } from '../../store/workspace'
 import { importSkin } from '../toolbar/assets'
 import type { FieldProps } from './shared'
 import { t } from '../../i18n'
@@ -11,6 +12,7 @@ import { t } from '../../i18n'
 type Source = 'viewer' | 'player' | 'file'
 
 export function FigureFields({ design, element: e, set }: FieldProps) {
+  const enabled = useWorkspace((s) => s.meta.hoverEffects)
   const source: Source = e.src ? 'file' : e.player === undefined ? 'viewer' : 'player'
   const figures = design.elements.filter((o) => o.type === 'figure').length
   const pick = (
@@ -38,6 +40,7 @@ export function FigureFields({ design, element: e, set }: FieldProps) {
       )}
       {pick}
       <CheckField label={t.spin} value={!!e.spin} onChange={(v) => set('spin')(v || undefined)} />
+      {!enabled && <Hint warn>{t.hoverDisabled}</Hint>}
       <Hint>{t.figureHint}</Hint>
       {source === 'player' && <Hint warn>{t.figurePlayerBedrock}</Hint>}
       {figures > MAX_FIGURES && <Hint warn>{t.tooManyFigures(MAX_FIGURES)}</Hint>}
