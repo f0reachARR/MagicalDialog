@@ -20,6 +20,8 @@ import java.util.stream.IntStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import javax.imageio.ImageIO;
+import me.f0reach.magicaldialog.core.bedrock.BedrockForm;
+import me.f0reach.magicaldialog.core.bedrock.BedrockPack;
 import me.f0reach.magicaldialog.core.bedrock.BedrockPackBuilder;
 import me.f0reach.magicaldialog.core.canvas.CanvasComposer;
 import me.f0reach.magicaldialog.core.design.Design;
@@ -218,7 +220,7 @@ final class FigureTest {
     }
 
     @Test
-    void bedrockGetsFramesOrTheDoll() throws Exception {
+    void bedrockGetsFrames() throws Exception {
         final Design design = design(
             new Design.Element("card", ElementType.HOTSPOT, 0, 0, 80, 120, null, null, null, null, null, null, null, null),
             figure("file", 0, 0, 80, 120, "card", "s0", null, true),
@@ -230,15 +232,22 @@ final class FigureTest {
         final BedrockPackBuilder again = new BedrockPackBuilder(builder.strips());
         again.add(design, key -> skin);
         assertSame(builder.strips().values().iterator().next(), again.strips().values().iterator().next());
+        final BedrockPack pack = builder.build();
         final Map<String, byte[]> files = new HashMap<>();
-        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(builder.build().zip()))) {
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(pack.zip()))) {
             for (ZipEntry e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) {
                 files.put(e.getName(), zip.readAllBytes());
             }
         }
         final String ui = new String(files.get("ui/magicaldialog.json"), StandardCharsets.UTF_8);
         assertTrue(JsonParser.parseString(ui).isJsonObject());
-        assertEquals(1, ui.split("paper_doll_renderer", -1).length - 1, "名前で指定したスキンは出さない");
+        // 人によって変わるスキンは、押せる要素（1 個）の後ろに並べて URL で受け取る
+        final BedrockForm form = pack.forms().get("test");
+        assertEquals(List.of("own", "named"), form.figures().stream().map(f -> f.element().id()).toList());
+        assertEquals(2, ui.split("#form_button_texture_file_system", -1).length - 1);
+        assertTrue(ui.contains("\"collection_index\":1") && ui.contains("\"collection_index\":2"), ui);
+        final BufferedImage own = ImageIO.read(new ByteArrayInputStream(form.figures().getFirst().png(SkinImage.decode("s", skin))));
+        assertEquals((75 * 2 + 2) * 24, own.getWidth());
         final List<byte[]> textures = files.entrySet().stream()
             .filter(e -> e.getKey().startsWith("textures/magicaldialog/")).map(Map.Entry::getValue).toList();
         assertEquals(1, textures.size());

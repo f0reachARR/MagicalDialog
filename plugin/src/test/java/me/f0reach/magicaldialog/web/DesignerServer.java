@@ -42,7 +42,7 @@ public final class DesignerServer {
             public boolean show(final String player, final String dialog) {
                 return library.snapshot().dialogs().containsKey(dialog);
             }
-        }, logger).start();
+        }, new HostedImages(), logger).start();
 
         final HttpServer control = HttpServer.create(new InetSocketAddress("127.0.0.1", port + 1), 0);
         control.createContext("/token", exchange -> {

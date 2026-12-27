@@ -65,7 +65,6 @@ class SkillTest(unittest.TestCase):
                            {**figure, "id": "c", "x": 50}, {**figure, "id": "d", "x": 50, "player": "Steve"})
         d, art, warnings = dialog.load(path)
         self.assertEqual((0, 3, 40, 64), dialog.figure_frame(d, d["elements"][0]))
-        self.assertTrue(any("Bedrock" in w for w in warnings))
         built = self.run_script("build", path, "--out", self.dir / "out")
         self.assertEqual(0, built.returncode, built.stderr)
         design = json.loads((self.dir / "out/d/design.json").read_text())

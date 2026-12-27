@@ -54,7 +54,7 @@ An image can have `action`, `tooltip`, or `hoverOf`.
 - `spin`: `true` turns it around, once every 2.4 seconds. Default `false`.
 - `w` and `h` are required. The figure is centered and as large as fits; its shape is always 5:8, so use sizes such as 70x112 or 50x80. It is moved inside if it would stick out of the canvas.
 - It may have `action`, `tooltip` or `hoverOf`, like an image. At most 32 in a dialog.
-- Figures are in front of all images of the same state. A `player` skin is not shown on Bedrock. Java clients that do not support hover images show no figures at all, so write the name of the character somewhere.
+- Figures are in front of all images of the same state. On Bedrock, a figure without `src` is not shown if the player uses a default skin. Java clients that do not support hover images show no figures at all, so write the name of the character somewhere.
 
 **`hotspot`**: an invisible area with an `action`, a `tooltip`, or images and figures that point to it with `hoverOf`.
 If areas overlap, the later one wins.

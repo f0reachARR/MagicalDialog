@@ -42,7 +42,7 @@ export function FigureFields({ design, element: e, set }: FieldProps) {
       <CheckField label={t.spin} value={!!e.spin} onChange={(v) => set('spin')(v || undefined)} />
       {!enabled && <Hint warn>{t.hoverDisabled}</Hint>}
       <Hint>{t.figureHint}</Hint>
-      {source === 'player' && <Hint warn>{t.figurePlayerBedrock}</Hint>}
+      {source !== 'file' && <Hint>{t.figureBedrock}</Hint>}
       {figures > MAX_FIGURES && <Hint warn>{t.tooManyFigures(MAX_FIGURES)}</Hint>}
     </Section>
   )

@@ -21,11 +21,13 @@ public final class PublicAddress {
 
     /** @param player コンソールの場合は null */
     public String urlFor(final Player player) {
-        if (!configured.isEmpty()) {
-            return configured;
-        }
         final InetSocketAddress address = player == null ? null : player.getVirtualHost();
-        return "http://" + host(address == null ? "" : address.getHostString()) + ":" + port;
+        return urlFor(address == null ? "" : address.getHostString());
+    }
+
+    /** @param joined プレイヤーが接続に使ったホスト名 */
+    public String urlFor(final String joined) {
+        return configured.isEmpty() ? "http://" + host(joined) + ":" + port : configured;
     }
 
     /**

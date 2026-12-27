@@ -1,10 +1,12 @@
 package me.f0reach.magicaldialog.core.bedrock;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import me.f0reach.magicaldialog.core.canvas.Conditions;
 import me.f0reach.magicaldialog.core.design.Design;
+import me.f0reach.magicaldialog.core.figure.SkinImage;
 import me.f0reach.magicaldialog.core.text.RenderContext;
 import me.f0reach.magicaldialog.core.text.Template;
 
@@ -17,6 +19,7 @@ import me.f0reach.magicaldialog.core.text.Template;
  * @param marker      画面を見分ける目印。内容が変わると変わるため、古いパックの相手は標準の見た目に戻る
  * @param buttons     押せる要素。フォームのボタン番号の順
  * @param live        動的テキスト。ボタンの後ろに、同じくボタンとして並べる
+ * @param figures     スキンが人によって変わる立体。動的テキストの後ろに、画像付きのボタンとして並べる
  * @param conditional 表示条件を持つ要素
  */
 public record BedrockForm(
@@ -24,8 +27,21 @@ public record BedrockForm(
     String marker,
     List<Design.Element> buttons,
     List<Design.Element> live,
+    List<Figure> figures,
     List<Design.Element> conditional
 ) {
+    /** 立体 1 つ。スキンが決まってから描く。 */
+    public record Figure(Design.Element element, Design.Layer layer, int scale) {
+        public byte[] png(final SkinImage skin) throws IOException {
+            return BedrockPackBuilder.strip(skin, layer, scale);
+        }
+
+        /** 同じスキンなら同じ絵になるかを見分けるための、大きさとコマ数。 */
+        public String size() {
+            return layer.w() + "x" + layer.h() + "x" + scale + "x" + layer.frames();
+        }
+    }
+
     static String marker(final int hash) {
         return "§m§d" + codes(HexFormat.of().toHexDigits(hash));
     }
@@ -61,7 +77,7 @@ public record BedrockForm(
     }
 
     /**
-     * フォームに並べる文字。並び順がパック側の collection_index と一致する。
+     * フォームに並べる文字。立体の分は含まない。並び順がパック側の collection_index と一致する。
      * 番号がずれないよう数は変えず、表示条件を満たさない要素は空にする。中身を送ると、標準の見た目の相手に見えてしまう。
      */
     public List<String> entries(final RenderContext context) {
