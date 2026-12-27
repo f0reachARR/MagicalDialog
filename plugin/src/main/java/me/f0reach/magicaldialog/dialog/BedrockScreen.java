@@ -20,6 +20,10 @@ public interface BedrockScreen {
         }
 
         @Override
+        public void close(final Player player) {
+        }
+
+        @Override
         public void onClick(final Clicks clicks) {
         }
     };
@@ -37,6 +41,9 @@ public interface BedrockScreen {
 
     /** @param form session のダイアログと同じ版のもの */
     void show(Player player, Session session, BedrockForm form, PlayerContext context);
+
+    /** 出ている画面を閉じる。統合版でなければ何もしない。 */
+    void close(Player player);
 
     void onClick(Clicks clicks);
 }

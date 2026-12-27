@@ -106,6 +106,14 @@ test('後から終わる処理の結果も画面に出て、元のページに�
   assert.deepEqual([shop.balance, shop.page], ['5 coins', '2 / 2'])
 })
 
+test('描き直した後の画面も、後から閉じられる', async () => {
+  // 残高が足りないので、購入に失敗して閉じる
+  await player.open('demo-confirm', 'gem=emerald name=Emerald price=80')
+  player.press(DEMO_CONFIRM.yes)
+  await player.show()
+  await player.closed()
+})
+
 test('プラグインの画面を保存すると、保存した見た目に同じ処理が付く', async () => {
   const response = await server.api('GET', 'api/dialogs/demo-confirm')
   const design = await response.json()

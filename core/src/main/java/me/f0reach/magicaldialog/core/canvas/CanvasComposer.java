@@ -152,7 +152,7 @@ public final class CanvasComposer {
         if (interactions.overlay() != null) {
             final TextComponent.Builder tiles = Component.text();
             visible(dialog.hovers().getOrDefault(element.id(), List.of()), visible)
-                .forEach(tile -> tiles.append(Component.text(String.valueOf(tile.character()),
+                .forEach(tile -> tiles.append(Component.text(Character.toString(tile.character()),
                     imageStyle(dialog.font()).color(TextColor.color(tile.color())))));
             figures(dialog, element.id(), visible, interactions).forEach(tiles::append);
             if (!tiles.children().isEmpty()) {
@@ -245,7 +245,7 @@ public final class CanvasComposer {
 
         private void glyph(final Glyph glyph) {
             moveTo(glyph.x());
-            pending.append(glyph.character());
+            pending.appendCodePoint(glyph.character());
             position += glyph.advance() * 2;
         }
 
@@ -269,7 +269,7 @@ public final class CanvasComposer {
                 moveTo(glyph.x());
                 flush();
                 out.append(Component.text(
-                    String.valueOf(glyph.character()), style.clickEvent(click).hoverEvent(hover)));
+                    Character.toString(glyph.character()), style.clickEvent(click).hoverEvent(hover)));
                 position += glyph.advance() * 2;
             }
         }

@@ -42,6 +42,11 @@ public final class PictureSets {
         return sets.get(set).get(name);
     }
 
+    /** 縮めた画像を手放す。画像が多いと大きくなるので、パックを作り終えたら呼ぶ。 */
+    public void trim() {
+        fitted.clear();
+    }
+
     /** 縦横比を保って、指定した大きさの中央に収めた画像。 */
     public BufferedImage fitted(final String set, final String name, final int w, final int h) throws IOException {
         final Fitted key = new Fitted(set, name, w, h);

@@ -21,6 +21,8 @@ export async function join(server, name) {
     if (failure) throw failure
     return forms.shift()
   })
+  let closed = 0
+  client.on('clientbound_close_form', () => { closed++ })
   let current
   await until(`${name} の参加`, () => {
     if (failure) throw failure
@@ -38,6 +40,10 @@ export async function join(server, name) {
       client.queue('modal_form_response', {
         form_id: form.id, has_response_data: true, data: `${index}\n`, has_cancel_reason: false,
       })
+    },
+    /** サーバーが画面を閉じるのを待つ。 */
+    async closed() {
+      await until('画面が閉じる', () => closed > 0)
     },
     async show() {
       return (current = await next())

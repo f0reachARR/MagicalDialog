@@ -105,6 +105,7 @@ final class ApiRoute implements Route {
             item.addProperty("id", id);
             item.addProperty("loaded", dialog != null);
             item.addProperty("modified", library.modified(id));
+            item.addProperty("provided", library.isProvided(id));
             item.addProperty("title", dialog == null ? "" : dialog.design().title());
             out.add(item);
         }

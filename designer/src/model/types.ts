@@ -142,7 +142,10 @@ export interface DialogSummary {
   id: string
   title: string
   loaded: boolean
+  /** 保存した時刻。他のプラグインが渡したまま、まだ保存していなければ 0 */
   modified: number
+  /** 他のプラグインが元の見た目を渡しているか */
+  provided: boolean
 }
 
 export interface Meta {

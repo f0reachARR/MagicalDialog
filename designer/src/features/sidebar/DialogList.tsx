@@ -9,7 +9,10 @@ import { t } from '../../i18n'
 export function DialogList() {
   const dialogs = useWorkspace((s) => s.dialogs)
   const current = useEditor((s) => s.design?.id)
-  const isNew = current !== undefined && !dialogs.some((d) => d.id === current)
+  const summary = dialogs.find((d) => d.id === current)
+  // 他のプラグインが渡したままのものは、消せない
+  const original = !!summary?.provided && summary.modified === 0
+  const isNew = current !== undefined && !summary
   return (
     <Section title={t.dialogs}>
       <div>
@@ -20,7 +23,7 @@ export function DialogList() {
             component="button"
             active={d.id === current}
             label={d.id}
-            description={d.loaded ? d.title : t.loadError}
+            description={!d.loaded ? t.loadError : d.provided && !d.modified ? t.fromPlugin : d.title}
             onClick={() => d.id !== current && confirmLeave(() => void attempt(() => open(d.id)))}
           />
         ))}
@@ -29,7 +32,7 @@ export function DialogList() {
         <Button variant="default" onClick={() => openCreateModal('sample')}>{t.createFromSample}</Button>
         <Button variant="default" onClick={() => openCreateModal('empty')}>{t.createEmpty}</Button>
         <Button variant="default" disabled={!current} onClick={() => openCreateModal('copy')}>{t.duplicate}</Button>
-        <Button variant="default" c="red" disabled={!current} onClick={() => current && openRemoveModal(current)}>
+        <Button variant="default" c="red" disabled={!current || original} onClick={() => current && openRemoveModal(current, !!summary?.provided)}>
           {t.remove}
         </Button>
       </SimpleGrid>

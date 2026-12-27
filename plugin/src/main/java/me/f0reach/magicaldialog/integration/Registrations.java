@@ -4,7 +4,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 import me.f0reach.magicaldialog.api.DialogBehavior;
-import me.f0reach.magicaldialog.api.DialogDesign;
 import me.f0reach.magicaldialog.core.DialogLibrary;
 import org.bukkit.plugin.Plugin;
 
@@ -17,10 +16,10 @@ public final class Registrations {
     private final Map<String, Owned<Map<String, byte[]>>> images = new HashMap<>();
     private final Map<String, Bound> behaviors = new HashMap<>();
 
-    synchronized void design(final Plugin owner, final DialogDesign design) {
-        final Owned<DialogLibrary.Provided> old = designs.get(design.id());
-        checkOwner(owner, old == null ? null : old.owner(), "dialog", design.id());
-        designs.put(design.id(), new Owned<>(owner, new DialogLibrary.Provided(design.json(), design.images())));
+    synchronized void design(final Plugin owner, final String id, final DialogLibrary.Provided design) {
+        final Owned<DialogLibrary.Provided> old = designs.get(id);
+        checkOwner(owner, old == null ? null : old.owner(), "dialog", id);
+        designs.put(id, new Owned<>(owner, design));
     }
 
     synchronized void images(final Plugin owner, final String set, final Map<String, byte[]> pngs) {

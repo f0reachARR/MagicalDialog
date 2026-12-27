@@ -66,6 +66,33 @@ final class ListTest {
     private Path root;
     private DialogLibrary library;
 
+    @Test
+    void 画像が何千枚あっても読み込める() throws Exception {
+        final Map<String, byte[]> many = new java.util.HashMap<>();
+        for (int i = 0; i < 3500; i++) {
+            many.put("i" + i, png(new Color(i * 4), 4, 4));
+        }
+        library.provide(Map.of("shop", new DialogLibrary.Provided(JsonParser.parseString(SHOP).getAsJsonObject(),
+            Map.of("l0", png(Color.GRAY, 100, 80)))), Map.of("icons", many));
+        library.reload();
+        final var glyphs = library.snapshot().dialogs().get("shop").pictures();
+        // 2 行あるので 7000 文字。1 つの領域には 6144 文字しか入らない
+        assertEquals(7000, glyphs.values().stream().flatMap(m -> m.values().stream()).flatMap(List::stream)
+            .map(me.f0reach.magicaldialog.core.pack.Glyph::character).distinct().count());
+    }
+
+    @Test
+    void 渡されたデザインの誤りは登録の時点で分かる() {
+        final JsonObject bad = JsonParser.parseString(SHOP.replace("\"dy\": 45", "\"dy\": 44")).getAsJsonObject();
+        assertThrows(InvalidDesignException.class, () -> library.check(new DialogLibrary.Provided(bad, Map.of())));
+        final JsonObject upper = JsonParser.parseString(SHOP.replace("\"id\": \"shop\"", "\"id\": \"Shop\"")).getAsJsonObject();
+        assertThrows(InvalidDesignException.class, () -> library.check(new DialogLibrary.Provided(upper, Map.of())));
+        final JsonObject good = JsonParser.parseString(SHOP).getAsJsonObject();
+        assertThrows(IOException.class, () -> library.check(new DialogLibrary.Provided(good, Map.of())));
+        assertDoesNotThrow(() ->
+            library.check(new DialogLibrary.Provided(good, Map.of("l0", png(Color.GRAY, 100, 80)))));
+    }
+
     @BeforeEach
     void create() {
         library = new DialogLibrary(new DesignStore(root), false, true, true, Logger.getAnonymousLogger());

@@ -24,18 +24,17 @@ record Click(
 
     @Override
     public void refresh() {
-        service.onPlayerThread(player,
-            () -> service.current(player, session).ifPresent(now -> service.redraw(player, now)), () -> { });
+        service.onPlayerThread(player, () -> service.refresh(player, session), () -> { });
     }
 
     @Override
     public void close() {
-        service.onPlayerThread(player,
-            () -> service.current(player, session).ifPresent(now -> service.close(player)), () -> { });
+        service.onPlayerThread(player, () -> service.close(player, session), () -> { });
     }
 
     @Override
     public CompletableFuture<OpenResult> open(final String dialogId, final Map<String, String> args) {
-        return service.request(player, dialogId, args, null).copy();
+        return service.request(player, dialogId, args,
+            dialogId.equals(session.dialogId()) ? session.bound() : null).copy();
     }
 }

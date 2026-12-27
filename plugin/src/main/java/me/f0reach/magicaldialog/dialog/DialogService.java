@@ -1,8 +1,8 @@
 package me.f0reach.magicaldialog.dialog;
 
+import io.papermc.paper.dialog.Dialog;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -35,7 +35,7 @@ public final class DialogService {
     private final Function<String, Bound> behaviors;
     private final SessionStore sessions = new SessionStore();
     /** パックの適用を待っている、最後の要求。 */
-    private final Map<UUID, CompletableFuture<OpenResult>> waiting = new ConcurrentHashMap<>();
+    private final Map<UUID, Waiting> waiting = new ConcurrentHashMap<>();
 
     /** @param behaviors ダイアログの ID から、他のプラグインが渡した値と処理を引く。なければ null を返す */
     public DialogService(
@@ -62,6 +62,9 @@ public final class DialogService {
     private record Request(
         Object screen, CompiledDialog dialog, Map<String, String> args, Bound bound, Map<String, Integer> pages
     ) {
+    }
+
+    private record Waiting(Object screen, CompletableFuture<OpenResult> result) {
     }
 
     public boolean has(final String id) {
@@ -133,18 +136,21 @@ public final class DialogService {
             return CompletableFuture.completedFuture(OpenResult.NOT_FOUND);
         }
         return show(player, snapshot,
-            new Request(new Object(), dialog, args, bound != null ? bound : behaviors.apply(id), Map.of()));
+            new Request(new Object(), dialog,
+            Contents.withoutPages(dialog.design(), args), bound != null ? bound : behaviors.apply(id),
+            Contents.startPages(dialog.design(), args)));
     }
 
     private CompletableFuture<OpenResult> show(
         final Player player, final DialogLibrary.Snapshot snapshot, final Request request
     ) {
         final CompletableFuture<OpenResult> result = new CompletableFuture<>();
-        final CompletableFuture<OpenResult> previous = waiting.put(player.getUniqueId(), result);
+        final Waiting self = new Waiting(request.screen(), result);
+        final Waiting previous = waiting.put(player.getUniqueId(), self);
         if (previous != null) {
-            previous.complete(OpenResult.REPLACED);
+            previous.result().complete(OpenResult.REPLACED);
         }
-        result.whenComplete((value, error) -> waiting.remove(player.getUniqueId(), result));
+        result.whenComplete((value, error) -> waiting.remove(player.getUniqueId(), self));
         if (bedrock.isBedrock(player)) {
             result.complete(display(player, request, snapshot.bedrock().forms().get(request.dialog().design().id()), true));
             return result;
@@ -179,38 +185,77 @@ public final class DialogService {
         }
         final Session session = new Session(
             sessions.newToken(), request.screen(), request.dialog(), request.args(), bound, contents);
-        final PlayerContext context = contexts.create(player, contents, Map.of());
-        // 統合版では、絵の用意を待ってから今の画面かどうかを確かめるので、先に覚える
-        sessions.put(player.getUniqueId(), session);
-        if (form != null) {
-            bedrock.show(player, session, form, context);
-        } else if (isBedrock) {
-            // Java 版のパックが使えず絵は文字化けするので、入力欄とボタンだけを Geyser に変換してもらう
-            player.showDialog(factory.create(session, context, Component.empty()));
-        } else {
-            player.showDialog(factory.create(session, context, factory.canvas(session, context, player,
-                hoverEffects ? HoverOverlay.forPlayer(player) : null)));
+        try {
+            send(player, session, form, isBedrock);
+            return OpenResult.SHOWN;
+        } catch (final RuntimeException | LinkageError e) {
+            // PlaceholderAPI の拡張や Geyser など、他のプラグインの例外も通る
+            plugin.getLogger().log(Level.WARNING, Text.DISPLAY_FAILED.of(session.dialogId()).toString(), e);
+            return OpenResult.FAILED;
         }
-        return OpenResult.SHOWN;
     }
 
-    public void close(final Player player) {
-        sessions.remove(player.getUniqueId());
-        player.closeDialog();
+    private void send(final Player player, final Session session, final BedrockForm form, final boolean isBedrock) {
+        final PlayerContext context = contexts.create(player, session.contents(), Map.of());
+        if (form != null) {
+            // 絵の用意を待ってから今の画面かどうかを確かめるので、先に覚える
+            sessions.put(player.getUniqueId(), session);
+            bedrock.show(player, session, form, context);
+            return;
+        }
+        // 統合版では Java 版のパックが使えず絵は文字化けするので、入力欄とボタンだけを Geyser に変換してもらう
+        final Component canvas = isBedrock ? Component.empty() : factory.canvas(session, context, player,
+            hoverEffects ? HoverOverlay.forPlayer(player) : null);
+        final Dialog dialog = factory.create(session, context, canvas);
+        sessions.put(player.getUniqueId(), session);
+        player.showDialog(dialog);
+    }
+
+    /** 今の値で描き直す。何かがパックの適用を待っていれば、それを邪魔しない。同じ画面なら、出るときに新しい値になる。 */
+    public void refresh(final Player player, final Session session) {
+        if (!isOpening(player)) {
+            sessions.findScreen(player.getUniqueId(), session.screen()).ifPresent(now -> redraw(player, now));
+        }
+    }
+
+    /**
+     * 描き直した後のものも含めて、同じ画面が出ていれば閉じる。
+     *
+     * @param session 押されたときの表示
+     */
+    public void close(final Player player, final Session session) {
+        final Waiting next = waiting.get(player.getUniqueId());
+        if (next != null && next.screen() == session.screen()) {
+            next.result().complete(OpenResult.REPLACED);
+        }
+        sessions.findScreen(player.getUniqueId(), session.screen()).ifPresent(now -> {
+            sessions.remove(player.getUniqueId());
+            player.closeDialog();
+            // 統合版では、押した時点で画面が閉じている。閉じる必要があるのは、その後に描き直したものだけ
+            if (!now.token().equals(session.token())) {
+                bedrock.close(player);
+            }
+        });
+    }
+
+    /** このプラグインが止まるとき。 */
+    public void stop() {
+        waiting.values().forEach(next -> next.result().complete(OpenResult.FAILED));
     }
 
     /** プレイヤーが抜けたとき。 */
     void forget(final Player player) {
         sessions.remove(player.getUniqueId());
-        final CompletableFuture<OpenResult> result = waiting.get(player.getUniqueId());
-        if (result != null) {
-            result.complete(OpenResult.LEFT);
+        final Waiting next = waiting.get(player.getUniqueId());
+        if (next != null) {
+            next.result().complete(OpenResult.LEFT);
         }
     }
 
     /** @param retired 実行する前にプレイヤーが抜けたとき */
     public void onPlayerThread(final Player player, final Runnable run, final Runnable retired) {
-        if (player.isOnline() && Bukkit.isOwnedByCurrentRegion(player)) {
+        // isOnline は、入り直した後の古い Player でも true になる
+        if (player.isConnected() && Bukkit.isOwnedByCurrentRegion(player)) {
             run.run();
         } else if (player.getScheduler().run(plugin, task -> run.run(), retired) == null) {
             retired.run();
@@ -225,11 +270,6 @@ public final class DialogService {
     /** この表示が、まだ最後のものか。 */
     public boolean isShown(final Player player, final Session session) {
         return sessions.find(player.getUniqueId(), session.token()).isPresent();
-    }
-
-    /** 描き直した後のものも含めて、まだ同じ画面が最後に表示したものなら返す。 */
-    public Optional<Session> current(final Player player, final Session session) {
-        return sessions.findScreen(player.getUniqueId(), session.screen());
     }
 
     SessionStore sessions() {

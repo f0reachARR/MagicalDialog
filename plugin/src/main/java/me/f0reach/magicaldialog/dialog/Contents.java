@@ -48,7 +48,7 @@ public record Contents(Map<String, String> args, Map<String, Page<?>> lists) {
      * 他のプラグインの処理を呼ぶので、例外が出ることがある。
      *
      * @param bound なければ null
-     * @param pages 一覧の名前ごとの、出したいページ。なければ引数で決める
+     * @param pages 一覧の名前ごとの、出したいページ。なければ 1 ページ目
      */
     static Contents of(
         final Player player, final Design design, final Map<String, String> args, final Bound bound,
@@ -65,15 +65,33 @@ public record Contents(Map<String, String> args, Map<String, Page<?>> lists) {
             final ItemList<?> list = bound.behavior().lists().get(grid.key());
             if (list != null) {
                 lists.put(grid.key(), Page.of(list, view, grid,
-                    pages.getOrDefault(grid.key(), number(args.get(PAGE_ARG + grid.key())))));
+                    pages.getOrDefault(grid.key(), 1)));
             }
         }
         return new Contents(Map.copyOf(all), Map.copyOf(lists));
     }
 
+    /** 引数のうち、このダイアログの一覧の開始ページを指定するもの。引き継がれると後の画面にも効くので、最初の表示だけに使う。 */
+    static Map<String, Integer> startPages(final Design design, final Map<String, String> args) {
+        final Map<String, Integer> out = new HashMap<>();
+        for (final Design.Grid grid : design.lists()) {
+            final String page = args.get(PAGE_ARG + grid.key());
+            if (page != null) {
+                out.put(grid.key(), number(page));
+            }
+        }
+        return out;
+    }
+
+    static Map<String, String> withoutPages(final Design design, final Map<String, String> args) {
+        final Map<String, String> out = new HashMap<>(args);
+        design.lists().forEach(grid -> out.remove(PAGE_ARG + grid.key()));
+        return out;
+    }
+
     private static int number(final String text) {
         try {
-            return text == null ? 1 : Integer.parseInt(text);
+            return Integer.parseInt(text);
         } catch (final NumberFormatException e) {
             return 1;
         }

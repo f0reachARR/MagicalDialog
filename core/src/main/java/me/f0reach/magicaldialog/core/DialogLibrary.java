@@ -92,6 +92,17 @@ public final class DialogLibrary {
         pictures = new PictureSets(pictureSets);
     }
 
+    /** 渡す前に、読み込めるデザインかを確かめる。画像の組は、まだ登録されていないことがあるので見ない。 */
+    public void check(final Provided dialog) throws IOException, InvalidDesignException {
+        final Design design = DesignStore.parse(dialog.raw());
+        DesignValidator.validate(design, allowConsole);
+        new PackBuilder(hoverEffects).add(design, key -> image(dialog, key));
+    }
+
+    public boolean isProvided(final String id) {
+        return provided.containsKey(id);
+    }
+
     public Set<String> pictureSets() {
         return pictures.sets();
     }
@@ -146,6 +157,7 @@ public final class DialogLibrary {
                 logger.log(Level.WARNING, Text.DIALOG_NOT_LOADED.of(id, e.getMessage()).toString());
             }
         }
+        images.trim();
         figureStrips = bedrockPack.strips();
         final Snapshot next = snapshot(pack, bedrockPack, dialogs);
         if (!next.hash().equals(snapshot.hash())) {

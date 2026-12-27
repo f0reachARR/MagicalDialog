@@ -65,10 +65,10 @@ export function openCreateModal(source: Source) {
   else confirmLeave(open)
 }
 
-export function openRemoveModal(id: string) {
+export function openRemoveModal(id: string, provided: boolean) {
   modals.openConfirmModal({
     title: t.removeQuestion(id),
-    children: <Text size="sm">{t.cannotUndo}</Text>,
+    children: <Text size="sm">{t.cannotUndo}{provided && ` ${t.backToOriginal}`}</Text>,
     labels: { confirm: t.remove, cancel: t.cancel },
     confirmProps: { color: 'red' },
     onConfirm: () => void attempt(remove, t.removed(id)),

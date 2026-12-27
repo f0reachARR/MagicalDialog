@@ -89,7 +89,7 @@ Lists only show something if a plugin on the server fills them through the Magic
 - Draw one cell, the top left one. Every element with `"list": "item"` is repeated in all cells. `dx` and `dy` are the distances between cells. With live text, `dy` must be a multiple of 9.
 - Cells without an item are hidden. Items that do not fit go to the next page. Hide the arrows on the first and last page by comparing `{page:item}` with `1` and `{pages:item}`.
 - An element with `hoverOf` must be in the same list as its target.
-- At most 64 cells. All cells together may have 512 elements and 256 images. Put parts that are always shown together next to each other in the design, and they become one image.
+- At most 64 cells. All cells together may have 512 elements and 256 images. Images, `picture` elements and figures together may be 298. Put parts that are always shown together next to each other in the design, and they become one image.
 
 **`picture`**: one of the images that a plugin registered under the name `set`. `picture` names the image. It keeps its proportions, and is drawn in front of all images. It cannot have `hoverOf`.
 Preview with `--pictures FOLDER --set item:id=sword`, which shows `sword.png` from that folder in every cell.
