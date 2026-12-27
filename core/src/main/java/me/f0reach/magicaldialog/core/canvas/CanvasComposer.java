@@ -2,11 +2,13 @@ package me.f0reach.magicaldialog.core.canvas;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import me.f0reach.magicaldialog.core.design.Design;
 import me.f0reach.magicaldialog.core.pack.CompiledDialog;
+import me.f0reach.magicaldialog.core.pack.FigureSprite;
 import me.f0reach.magicaldialog.core.pack.Glyph;
 import me.f0reach.magicaldialog.core.pack.PackBuilder;
 import me.f0reach.magicaldialog.core.pack.Spaces;
@@ -23,6 +25,7 @@ import net.kyori.adventure.text.format.ShadowColor;
 import net.kyori.adventure.text.format.Style;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.object.PlayerHeadObjectContents;
 
 /**
  * 画像・動的テキスト・クリック領域を、plain_message 1 個分のテキストへ組み立てる。
@@ -35,6 +38,7 @@ public final class CanvasComposer {
     public static final int ROW_HEIGHT = 9;
     public static final int PADDING = 4;
     private static final int FIRST_ROW_ORIGIN = 9;
+    private static final int FIGURE_ADVANCE = 8;
 
     private final LiveTextLayout layout;
 
@@ -53,8 +57,18 @@ public final class CanvasComposer {
      */
     public record Interactions(
         Function<Design.Element, ClickEvent<?>> click,
-        Function<Component, HoverEvent<?>> overlay
+        Function<Component, HoverEvent<?>> overlay,
+        Function<Design.Element, Skin> skin
     ) {
+        public Interactions(
+            final Function<Design.Element, ClickEvent<?>> click, final Function<Component, HoverEvent<?>> overlay
+        ) {
+            this(click, overlay, element -> null);
+        }
+    }
+
+    /** 立体で描くスキン。 */
+    public record Skin(PlayerHeadObjectContents head, boolean slim) {
     }
 
     public Component compose(final CompiledDialog dialog, final RenderContext context, final Interactions interactions) {
@@ -77,6 +91,9 @@ public final class CanvasComposer {
             final Cursor cursor = new Cursor(out, dialog.font(), origin);
             if (row == 0) {
                 visible(dialog.layers(), design, visible).forEach(cursor::glyph);
+                if (interactions.overlay() != null) {
+                    figures(design, null, visible, interactions).forEach(cursor::figure);
+                }
             }
             for (final PlacedText text : texts.get(row)) {
                 cursor.text(text);
@@ -117,11 +134,24 @@ public final class CanvasComposer {
             visible(dialog.hovers().getOrDefault(element.id(), List.of()), dialog.design(), visible)
                 .forEach(tile -> tiles.append(Component.text(String.valueOf(tile.character()),
                     imageStyle(dialog.font()).color(TextColor.color(tile.color())))));
+            figures(dialog.design(), element.id(), visible, interactions).forEach(tiles::append);
             if (!tiles.children().isEmpty()) {
                 return interactions.overlay().apply(tiles.build());
             }
         }
         return element.hasTooltip() ? HoverEvent.showText(Template.render(element.tooltip(), context)) : null;
+    }
+
+    /** @param hoverOf この要素にカーソルが乗っている間だけ出すもの。常に出すものなら null */
+    private static Stream<Component> figures(
+        final Design design, final String hoverOf, final Predicate<Design.Element> visible,
+        final Interactions interactions
+    ) {
+        return design.elements().stream()
+            .filter(e -> e.isFigure() && Objects.equals(e.hoverOf(), hoverOf) && visible.test(e))
+            .flatMap(e -> Stream.ofNullable(interactions.skin().apply(e))
+                .map(skin -> Component.object(skin.head()).style(Style.style(TextColor.color(FigureSprite.HIDDEN))
+                    .shadowColor(ShadowColor.shadowColor(FigureSprite.shadow(design, e, skin.slim()))))));
     }
 
     /** 影を消さないと、透明でない画素の影が右下に 1px ずれて描かれる。 */
@@ -184,6 +214,14 @@ public final class CanvasComposer {
             moveTo(glyph.x());
             pending.append(glyph.character());
             position += glyph.advance() * 2;
+        }
+
+        /** 描く場所はシェーダーが決めるので、折り返しを招かない行頭に置く。 */
+        private void figure(final Component figure) {
+            moveTo(FIRST_ROW_ORIGIN);
+            flush();
+            out.append(figure);
+            position += FIGURE_ADVANCE * 2;
         }
 
         private void text(final PlacedText text) {

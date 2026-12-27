@@ -22,14 +22,16 @@ public final class HoverShader {
         final JsonArray entries = new JsonArray();
         for (final ClientVersion version : ClientVersion.values()) {
             pack.resource(version.overlayDirectory() + "/assets/minecraft/shaders/core/text.vsh",
-                version.shaderResource());
+                version.shaderResource("vsh"));
+            pack.resource(version.overlayDirectory() + "/assets/minecraft/shaders/core/text.fsh",
+                version.shaderResource("fsh"));
             final JsonObject entry = new JsonObject();
             entry.addProperty("min_format", version.packFormat());
             entry.addProperty("max_format", version.packFormat());
             entry.addProperty("directory", version.overlayDirectory());
             entries.add(entry);
         }
-        for (final String file : new String[] {"hover.glsl", "animation.glsl"}) {
+        for (final String file : new String[] {"hover.glsl", "animation.glsl", "figure.glsl"}) {
             pack.resource("assets/" + PackBuilder.NAMESPACE + "/shaders/include/" + file, "/shaders/" + file);
         }
         final byte[] blank;

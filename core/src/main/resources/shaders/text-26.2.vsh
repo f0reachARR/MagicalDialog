@@ -10,6 +10,7 @@
 #moj_import <minecraft:globals.glsl>
 #moj_import <magicaldialog:hover.glsl>
 #moj_import <magicaldialog:animation.glsl>
+#moj_import <magicaldialog:figure.glsl>
 
 uniform sampler2D Sampler0;
 
@@ -28,6 +29,7 @@ out float cylindricalVertexDistance;
 
 out vec4 vertexColor;
 out vec2 texCoord0;
+out vec3 magicaldialogFigure;
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
@@ -45,6 +47,12 @@ void main() {
     if (magicaldialog_hover(Color, UV0, ProjMat, hoverPosition)
         || magicaldialog_animation(Color, texCoord0, ProjMat, Sampler0, GameTime, hoverPosition)) {
         gl_Position = ProjMat * ModelViewMat * vec4(hoverPosition, Position.z, 1.0);
+        vertexColor = vec4(1.0);
+    }
+
+    int figure = magicaldialog_figure_vertex(Color, UV0, ProjMat, Sampler0, hoverPosition, magicaldialogFigure);
+    if (figure != 0) {
+        gl_Position = figure == 1 ? ProjMat * ModelViewMat * vec4(hoverPosition, Position.z, 1.0) : vec4(0.0);
         vertexColor = vec4(1.0);
     }
 }

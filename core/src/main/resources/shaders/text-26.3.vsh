@@ -11,6 +11,7 @@
 #include <minecraft:globals.glsl>
 #include <magicaldialog:hover.glsl>
 #include <magicaldialog:animation.glsl>
+#include <magicaldialog:figure.glsl>
 
 uniform sampler2D Sampler0;
 
@@ -29,6 +30,7 @@ layout(location = 1) out float cylindricalVertexDistance;
 
 layout(location = 2) out vec4 vertexColor;
 layout(location = 3) out vec2 texCoord0;
+layout(location = 4) out vec3 magicaldialogFigure;
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
@@ -46,6 +48,12 @@ void main() {
     if (magicaldialog_hover(Color, UV0, ProjMat, hoverPosition)
         || magicaldialog_animation(Color, texCoord0, ProjMat, Sampler0, GameTime, hoverPosition)) {
         gl_Position = ProjMat * ModelViewMat * vec4(hoverPosition, Position.z, 1.0);
+        vertexColor = vec4(1.0);
+    }
+
+    int figure = magicaldialog_figure_vertex(Color, UV0, ProjMat, Sampler0, hoverPosition, magicaldialogFigure);
+    if (figure != 0) {
+        gl_Position = figure == 1 ? ProjMat * ModelViewMat * vec4(hoverPosition, Position.z, 1.0) : vec4(0.0);
         vertexColor = vec4(1.0);
     }
 }

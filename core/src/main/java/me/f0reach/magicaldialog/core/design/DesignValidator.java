@@ -52,7 +52,7 @@ public final class DesignValidator {
         }
         for (final Design.Element e : d.elements()) {
             if (e.hoverOf() != null) {
-                check(e.type().isBaked(), Text.BAD_HOVER_TYPE.of(e.id()));
+                check(e.type().isBaked() || e.isFigure(), Text.BAD_HOVER_TYPE.of(e.id()));
                 check(d.element(e.hoverOf()).filter(t -> t.hoverOf() == null && !t.isLive()).isPresent(),
                     Text.BAD_HOVER_TARGET.of(e.id()));
             }

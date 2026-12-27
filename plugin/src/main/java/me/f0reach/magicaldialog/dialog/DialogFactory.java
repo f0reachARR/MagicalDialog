@@ -19,6 +19,7 @@ import me.f0reach.magicaldialog.core.text.Template;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
+import org.bukkit.entity.Player;
 
 /** 組み立てたキャンバスを、Paper の {@link Dialog} に包む。 */
 public final class DialogFactory {
@@ -30,10 +31,12 @@ public final class DialogFactory {
 
     /** @param overlay ホバー表示の包み方。使えない相手なら null */
     Component canvas(
-        final Session session, final RenderContext context, final Function<Component, HoverEvent<?>> overlay
+        final Session session, final RenderContext context, final Player player,
+        final Function<Component, HoverEvent<?>> overlay
     ) {
         return composer.compose(session.dialog(), context, new CanvasComposer.Interactions(
-            element -> click(element.action(), new ClickPayload(session.token(), element.id()), context), overlay));
+            element -> click(element.action(), new ClickPayload(session.token(), element.id()), context), overlay,
+            element -> Skins.of(session.dialog().design(), element, player, context)));
     }
 
     Dialog create(final Session session, final RenderContext context, final Component canvas) {
