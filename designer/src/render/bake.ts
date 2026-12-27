@@ -1,4 +1,4 @@
-import { groupLayers } from '../model/layers'
+import { DEFAULT_FRAME_TICKS, groupLayers, isAnimated } from '../model/layers'
 import type { Design, Layer } from '../model/types'
 import { prepare } from './assets'
 import { surface } from './draw'
@@ -27,22 +27,44 @@ function bounds(canvas: HTMLCanvasElement, scale: number) {
   return { x, y, w: Math.ceil((x1 + 1) / scale) - x, h: Math.ceil((y1 + 1) / scale) - y }
 }
 
+type Box = NonNullable<ReturnType<typeof bounds>>
+
+const union = (a: Box | null, b: Box | null): Box | null => {
+  if (!a || !b) return a ?? b
+  const x = Math.min(a.x, b.x)
+  const y = Math.min(a.y, b.y)
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }
+}
+
 /** 要素を画像に焼き込む。使っていない画像とフォントは取り除く。 */
 export async function bake(d: Design): Promise<{ design: Design; baked: Record<string, string> }> {
   await prepare(d)
   const layers: Layer[] = []
   const baked: Record<string, string> = {}
   for (const group of groupLayers(d)) {
-    const canvas = surface(d, group.members)
-    const box = bounds(canvas, d.scale)
+    const [first] = group.members
+    const frames = isAnimated(first) ? first.frames! : 1
+    const frameTicks = first.frameTicks ?? DEFAULT_FRAME_TICKS
+    const draw = (i: number) => surface(d, group.members, i * frameTicks)
+    let box: Box | null = null
+    for (let i = 0; i < frames; i++) box = union(box, bounds(draw(i), d.scale))
     if (!box) continue
     const out = document.createElement('canvas')
     out.width = box.w * d.scale
-    out.height = box.h * d.scale
-    out.getContext('2d')!.drawImage(canvas, -box.x * d.scale, -box.y * d.scale)
+    out.height = box.h * d.scale * frames
+    const ctx = out.getContext('2d')!
+    const [w, h] = [out.width, box.h * d.scale]
+    // 動く画像は、どのコマも同じ範囲で切り抜いて縦に並べる
+    for (let i = 0; i < frames; i++) ctx.drawImage(draw(i), box.x * d.scale, box.y * d.scale, w, h, 0, i * h, w, h)
     const key = `l${layers.length}`
     baked[key] = out.toDataURL('image/png')
-    layers.push({ key, ...box, ...(group.element && { element: group.element }), ...(group.hover && { hover: group.hover }) })
+    layers.push({
+      key,
+      ...box,
+      ...(group.element && { element: group.element }),
+      ...(group.hover && { hover: group.hover }),
+      ...(frames > 1 && { frames, frameTicks }),
+    })
   }
   const usedImages = new Set(d.elements.map((e) => e.src))
   const usedFonts = new Set(d.elements.map((e) => e.font))

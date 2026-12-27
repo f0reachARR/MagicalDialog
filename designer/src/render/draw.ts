@@ -1,4 +1,5 @@
 import { PADDING, ROW } from '../model/geometry'
+import { frameAt } from '../model/layers'
 import { layoutLive } from '../model/metrics'
 import type { Design, DesignElement } from '../model/types'
 import { decoded, fontSpec } from './assets'
@@ -70,7 +71,7 @@ function drawBevel(ctx: Ctx, e: DesignElement, inset: number) {
   ctx.fillRect(x + w - 1, y + 1, 1, h - 2)
 }
 
-function drawElement(ctx: Ctx, d: Design, e: DesignElement) {
+function drawElement(ctx: Ctx, d: Design, e: DesignElement, tick: number) {
   ctx.save()
   ctx.globalAlpha = e.opacity ?? 1
   if (e.type === 'box') {
@@ -106,26 +107,29 @@ function drawElement(ctx: Ctx, d: Design, e: DesignElement) {
       ctx.clip()
       ctx.imageSmoothingEnabled = !e.pixelated
       ctx.imageSmoothingQuality = 'high'
+      const source = img.height / (e.frames ?? 1)
       let { w, h } = e
       if (e.fit !== 'stretch') {
-        const ratio = (e.fit === 'cover' ? Math.max : Math.min)(e.w / img.width, e.h / img.height)
+        const ratio = (e.fit === 'cover' ? Math.max : Math.min)(e.w / img.width, e.h / source)
         w = img.width * ratio
-        h = img.height * ratio
+        h = source * ratio
       }
-      ctx.drawImage(img, e.x + (e.w - w) / 2, e.y + (e.h - h) / 2, w, h)
+      const x = e.x + (e.w - w) / 2
+      const y = e.y + (e.h - h) / 2
+      ctx.drawImage(img, 0, frameAt(e, tick) * source, img.width, source, x, y, w, h)
     }
   }
   ctx.restore()
 }
 
-/** 渡した要素だけを、焼き込みと同じ解像度で描く。 */
-export function surface(d: Design, elements: DesignElement[]): HTMLCanvasElement {
+/** 渡した要素だけを、焼き込みと同じ解像度で描く。tick は動く画像の時刻。 */
+export function surface(d: Design, elements: DesignElement[], tick = 0): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = d.width * d.scale
   canvas.height = d.height * d.scale
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   ctx.scale(d.scale, d.scale)
-  for (const e of elements) drawElement(ctx, d, e)
+  for (const e of elements) drawElement(ctx, d, e, tick)
   return canvas
 }
 

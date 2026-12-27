@@ -146,6 +146,38 @@ test('画像とフォントは、別のダイアログに貼っても残る', as
   expect(Object.keys(design.fonts)).toEqual(['DotGothic16 (2)'])
 })
 
+test('コマを縦に並べた画像を、ホバー中だけ動かせる', async ({ page }, info) => {
+  execFileSync('python3', ['-c', MOVING, info.outputPath('art')])
+  await create(page, '空で作成', 'moving')
+  await button(page, 'クリック領域').click()
+  await page.locator('header input[type=file]').setInputFiles(info.outputPath('art/strip.png'))
+  await page.getByRole('textbox', { name: 'コマ数', exact: true }).fill('3')
+  await expect(page.getByText('今は最初のコマで止まります')).toBeVisible()
+  // 1 コマの比率（160x120）になる
+  await expect(page.getByRole('textbox', { name: '幅', exact: true })).toHaveValue('128')
+  await expect(height(page)).toHaveValue('96')
+  const looks = async () => {
+    const seen = new Set<string>()
+    for (let i = 0; i < 12; i++) {
+      seen.add(await page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.toDataURL()))
+      await page.waitForTimeout(60)
+    }
+    return seen.size
+  }
+  expect(await looks()).toBe(1)
+  await page.getByRole('combobox', { name: 'カーソルが乗ったときだけ表示' }).click()
+  await page.getByRole('option', { name: 'クリック領域' }).click()
+  await expect(page.getByText('今は最初のコマで止まります')).toBeHidden()
+  expect(await looks()).toBe(3)
+  await page.getByRole('combobox', { name: '1 秒あたりのコマ数' }).click()
+  await page.getByRole('option', { name: '5', exact: true }).click()
+  await save(page)
+  expect(await loaded(page, 'moving')).toBe(true)
+  const headers = { Authorization: `Bearer ${await token(page)}` }
+  const design = await (await page.request.get('/api/dialogs/moving', { headers })).json()
+  expect(design.layers).toEqual([expect.objectContaining({ frames: 3, frameTicks: 4 })])
+})
+
 test('開く先のダイアログに値を渡せる', async ({ page }) => {
   await create(page, '空で作成', 'shop')
   await button(page, 'クリック領域').click()
@@ -162,9 +194,30 @@ test('開く先のダイアログに値を渡せる', async ({ page }) => {
   await expect(notice(page, '渡す値の名前には')).toContainText('「クリック領域」')
 })
 
-test('AI 用のスクリプトで作ったものを、デザイナーで保存しても絵が変わらない', async ({ page }, info) => {
+/** 3 コマの、動く絵が付いたダイアログ */
+const MOVING = `
+import json, sys
+from pathlib import Path
+from PIL import Image, ImageDraw
+out = Path(sys.argv[1])
+out.mkdir(parents=True)
+Image.new('RGBA', (800, 428), '#234').save(out / 'bg.png')
+strip = Image.new('RGBA', (160, 360))
+for i, color in enumerate(('red', 'lime', 'blue')):
+    ImageDraw.Draw(strip).ellipse((10 + i * 20, i * 120 + 10, 90 + i * 20, i * 120 + 100), color)
+strip.save(out / 'strip.png')
+image = {'type': 'image', 'x': 0, 'y': 0}
+elements = [{**image, 'id': 'bg', 'src': 'bg.png', 'action': {'type': 'close'}},
+            {**image, 'id': 'move', 'src': 'strip.png', 'x': 20, 'y': 20, 'frames': 3, 'frameTicks': 4, 'hoverOf': 'bg'}]
+json.dump({'id': 'metro', 'title': 'Server Metro', 'width': 200, 'height': 107, 'elements': elements},
+          open(out / 'metro.json', 'w'))
+`
+
+for (const kind of ['見本', '動く絵'])
+test(`AI 用のスクリプトで作ったものを、デザイナーで保存しても絵が変わらない（${kind}）`, async ({ page }, info) => {
   const skill = '../skills/magicaldialog-ui'
-  execFileSync('python3', [`${skill}/examples/metro/draw.py`, info.outputPath('art')])
+  const script = kind === '見本' ? [`${skill}/examples/metro/draw.py`] : ['-c', MOVING]
+  execFileSync('python3', [...script, info.outputPath('art')])
   execFileSync('python3', [`${skill}/scripts/dialog.py`, 'build', info.outputPath('art/metro.json'), '--out', info.outputPath()])
   const built = info.outputPath('metro')
   const design = JSON.parse(readFileSync(`${built}/design.json`, 'utf8'))

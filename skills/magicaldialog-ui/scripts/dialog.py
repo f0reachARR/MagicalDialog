@@ -15,10 +15,11 @@ import shutil
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 PADDING, ROW = 4, 9
 VISIBLE_ALPHA = 26  # the game does not draw pixels below this
+MAX_FRAMES, MAX_STRIP_HEIGHT, MAX_LAYER_PIXELS = 64, 32767, 2 * 4096 * 2048
 GLYPH_WIDTHS = {}  # ASCII advance in GUI pixels; everything else is 6 unless full width
 for chars, width in [("!',.:;i|", 2), ("`l", 3), ('"()*I[]t{} ', 4), ("<>fk", 5), ("@~", 7)]:
     GLYPH_WIDTHS.update(dict.fromkeys(chars, width))
@@ -26,7 +27,7 @@ for chars, width in [("!',.:;i|", 2), ("`l", 3), ('"()*I[]t{} ', 4), ("<>fk", 5)
 TOP = {"format", "id", "title", "width", "height", "scale", "closeOnEscape", "elements", "inputs", "buttons",
        "buttonColumns", "layers", "images", "fonts"}
 ELEMENT = {"id", "type", "name", "x", "y", "w", "h", "locked", "opacity", "text", "color", "align", "shadow", "src",
-           "fit", "pixelated", "action", "tooltip", "when", "hoverOf"}
+           "fit", "pixelated", "frames", "frameTicks", "action", "tooltip", "when", "hoverOf"}
 ACTIONS = {"none": False, "command": True, "console": True, "open": True, "close": False, "url": True, "copy": True,
            "event": True}
 INPUT = {"type": "text", "label": "", "width": 200, "initial": "", "maxLength": 32, "lines": 1, "min": 0, "max": 10,
@@ -88,8 +89,17 @@ def load_image(e, design, folder, where):
     return data, image.convert("RGBA")
 
 
+def check_animation(e, where):
+    """Return the number of frames, after checking everything about them that does not need the image."""
+    frames, ticks = e.get("frames", 1), e.get("frameTicks", 2)
+    require(type(frames) is int and 1 <= frames <= MAX_FRAMES, f"{where}: frames must be 1 to {MAX_FRAMES}")
+    require(type(ticks) is int and 1 <= ticks <= 256, f"{where}: frameTicks must be 1 to 256")
+    require(frames == 1 or "hoverOf" in e, f"{where}: only images with hoverOf can be animated")
+    return frames
+
+
 def load(path):
-    """Read a design and return (design, artwork by element id, warnings)."""
+    """Read a design and return (design, artwork by element id and frame, warnings)."""
     try:
         d = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
@@ -119,6 +129,10 @@ def load(path):
         ids.add(e["id"])
         if kind == "image":
             data, image = load_image(e, d, path.parent, where)
+            frames = check_animation(e, where)
+            require(image.height % frames == 0,
+                    f"{where}: {e['src']} is {image.height}px high, which cannot be divided into {frames} frames")
+            strip, image = image, image.crop((0, 0, image.width, image.height // frames))
             for key, pixels in (("w", image.width), ("h", image.height)):
                 if key not in e:
                     require(pixels % scale == 0, f"{where}: the image is {image.width}x{image.height}px, "
@@ -133,10 +147,14 @@ def load(path):
             require(factor > 0 and (image.width * factor, image.height * factor) == target,
                     f"{where}: {e['src']} is {image.width}x{image.height}px, but {e['w']}x{e['h']} at scale {scale} "
                     f"needs {target[0]}x{target[1]}px, or that size divided by a whole number")
-            image = image.resize(target, Image.Resampling.NEAREST)
-            if e.get("opacity", 1) != 1:
-                image.putalpha(image.getchannel("A").point(lambda a, o=e["opacity"]: round(a * o)))
-            art[e["id"]] = image
+            require(target[1] * frames <= MAX_STRIP_HEIGHT and target[0] * target[1] * frames <= MAX_LAYER_PIXELS,
+                    f"{where}: the animation is too large. Use fewer frames, a smaller image or a lower scale")
+            for i in range(frames):
+                frame = strip.crop((0, i * image.height, image.width, (i + 1) * image.height))
+                frame = frame.resize(target, Image.Resampling.NEAREST)
+                if e.get("opacity", 1) != 1:
+                    frame.putalpha(frame.getchannel("A").point(lambda a, o=e["opacity"]: round(a * o)))
+                art[e["id"], i] = frame
             images[e["src"]] = "data:image/png;base64," + base64.b64encode(data).decode()
             e.update(fit="stretch", pixelated=True)
         if kind == "live":
@@ -221,43 +239,53 @@ def triggers(d):
     return list(dict.fromkeys(e["hoverOf"] for e in d["elements"] if "hoverOf" in e))
 
 
-def paste(d, art, elements):
-    """Stack artwork on a transparent canvas."""
+def paste(d, art, elements, frame=0):
+    """Stack artwork on a transparent canvas. Elements with fewer frames repeat."""
     scale = d["scale"]
     canvas = Image.new("RGBA", (d["width"] * scale, d["height"] * scale))
     for e in elements:
         layer = Image.new("RGBA", canvas.size)
-        layer.paste(art[e["id"]], (e["x"] * scale, e["y"] * scale))
+        layer.paste(art[e["id"], frame % e.get("frames", 1)], (e["x"] * scale, e["y"] * scale))
         canvas = Image.alpha_composite(canvas, layer)
     return canvas
 
 
 def make_layers(d, art):
-    """Group images the same way the web designer does: one layer per run without conditions."""
+    """Group images the same way the web designer does: one layer per run without conditions or animation."""
     baked, scale = {}, d["scale"]
     for hover in [None, *triggers(d)]:
         groups = []
         for e in d["elements"]:
             if e["type"] != "image" or e.get("hoverOf") != hover:
                 continue
-            if "when" in e or not groups or "when" in groups[-1][0]:
+            alone = lambda image: "when" in image or image.get("frames", 1) > 1
+            if alone(e) or not groups or alone(groups[-1][0]):
                 groups.append([e])
             else:
                 groups[-1].append(e)
         for members in groups:
-            canvas = paste(d, art, members)
-            box = canvas.getchannel("A").point(lambda a: 255 if a >= VISIBLE_ALPHA else 0).getbbox()
+            frames = members[0].get("frames", 1)
+            drawn = [paste(d, art, members, i) for i in range(frames)]
+            seen = drawn[0].getchannel("A")
+            for canvas in drawn[1:]:
+                seen = ImageChops.lighter(seen, canvas.getchannel("A"))
+            box = seen.point(lambda a: 255 if a >= VISIBLE_ALPHA else 0).getbbox()
             if not box:
                 continue
             x, y = box[0] // scale, box[1] // scale
             w, h = -(-box[2] // scale) - x, -(-box[3] // scale) - y
             key = f"l{len(baked)}"
-            baked[key] = canvas.crop((x * scale, y * scale, (x + w) * scale, (y + h) * scale))
+            baked[key] = Image.new("RGBA", (w * scale, h * scale * frames))
+            for i, canvas in enumerate(drawn):
+                part = canvas.crop((x * scale, y * scale, (x + w) * scale, (y + h) * scale))
+                baked[key].paste(part, (0, i * h * scale))
             layer = {"key": key, "x": x, "y": y, "w": w, "h": h}
             if "when" in members[0]:
                 layer["element"] = members[0]["id"]
             if hover:
                 layer["hover"] = hover
+            if frames > 1:
+                layer.update(frames=frames, frameTicks=members[0].get("frameTicks", 2))
             d["layers"].append(layer)
     require(len(baked) <= 256, "too many layers: conditions and hover images may use at most 256")
     return baked
@@ -379,8 +407,25 @@ def preview(d, art, out, viewer, font_path):
             small = files[f"hover-{hover}"].resize((d["width"] * 2, d["height"] * 2), Image.Resampling.LANCZOS)
             sheet.paste(small.convert("RGB"), (i % columns * cell[0] + 4, i // columns * cell[1] + 4))
         files["hovers"] = sheet
-    for old in out.glob("hover*.png"):
-        old.unlink()
+    for pattern in ("hover*.png", "frames-*.png", "moving-*.gif"):
+        for old in out.glob(pattern):
+            old.unlink()
+    for hover in hovers:
+        for e in shown(hover):
+            if e.get("frames", 1) == 1:
+                continue
+            box = tuple(v * scale for v in (e["x"], e["y"], e["x"] + e["w"], e["y"] + e["h"]))
+            views = [Image.alpha_composite(base, paste(d, art, shown(hover), i)).crop(box).convert("RGB")
+                     for i in range(e["frames"])]
+            columns = min(8, len(views))
+            sheet = Image.new("RGB", (box[2] - box[0], box[3] - box[1]), "black")
+            sheet = sheet.resize((sheet.width * columns, sheet.height * -(-len(views) // columns)))
+            for i, view in enumerate(views):
+                sheet.paste(view, (i % columns * view.width, i // columns * view.height))
+            sheet.thumbnail((2000, 2000))
+            files[f"frames-{e['id']}"] = sheet
+            views[0].save(out / f"moving-{e['id']}.gif", save_all=True, append_images=views[1:], loop=0,
+                          duration=e.get("frameTicks", 2) * 50)
     for name, image in files.items():
         image.convert("RGB").save(out / f"{name}.png")
     print(f"Wrote {len(files)} images to {out}: {', '.join(files)}")

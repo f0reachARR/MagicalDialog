@@ -38,6 +38,16 @@ Every element has `id`, `type`, `x`, `y`, `w`, `h`. Optional for all: `name` (sh
 **`image`**: `src` is a PNG. `w` and `h` may be left out; they then come from the PNG size and `scale`. Also `opacity` (0 to 1).
 An image can have `action`, `tooltip`, or `hoverOf`.
 
+**Animated `image`**: `src` holds the frames stacked from top to bottom, all the same size.
+
+- `frames`: how many there are, up to 64. The image height must be a multiple of it. `w` and `h` are the size of one frame.
+- `frameTicks`: how long each frame is shown, in ticks of 1/20 second. Default 2. Use 1, 2, 4, 5, 10 or 20; Bedrock rounds other speeds.
+- Only images with `hoverOf` can move. They loop, and may start at any frame, because the game does not know when the player began to point.
+
+```json
+{ "id": "hero-turn", "type": "image", "src": "hero-turn.png", "frames": 24, "frameTicks": 2, "x": 20, "y": 40, "hoverOf": "hero" }
+```
+
 **`hotspot`**: an invisible area with an `action`, a `tooltip`, or images that point to it with `hoverOf`.
 If areas overlap, the later one wins.
 
@@ -119,5 +129,7 @@ Optional: `width`, `initial`. Buttons also take `width` and `tooltip`.
 | `--set NAME=VALUE` | Sample value, such as `--set player=Alex` |
 | `--permission NAME` | Show what players with this permission see |
 | `--font FILE` | Font for live text. The default has no Japanese and similar scripts; those show as boxes in the preview only |
+
+Animated images show their first frame in `hovers.png`. All frames are in `frames-<id>.png`, and `moving-<id>.gif` plays them.
 
 The green color behind transparent parts stands for the game world.

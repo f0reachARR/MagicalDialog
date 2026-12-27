@@ -1,11 +1,22 @@
 import { readDataUrl } from '../../components/files'
 import { newId } from '../../model/presets'
-import { fontName } from '../../render/assets'
+import { decoded, fontName } from '../../render/assets'
 import { addElement, update } from '../../store/editor'
 import { t } from '../../i18n'
 
 const MAX_INITIAL = 128
 const PIXEL_ART = 64
+
+const fitted = (w: number, h: number) => {
+  const ratio = Math.min(1, MAX_INITIAL / Math.max(w, h))
+  return { w: Math.max(1, Math.round(w * ratio)), h: Math.max(1, Math.round(h * ratio)) }
+}
+
+/** 縦に frames コマ並んだ画像の、1 コマに合う大きさ。まだ読み込めていなければ変えない。 */
+export function sizeOf(url: string | undefined, frames: number) {
+  const image = url && decoded.get(url)
+  return image ? fitted(image.width, image.height / frames) : {}
+}
 
 /** 画像を取り込む。replace を指定すると、その要素の絵柄だけを差し替える。 */
 export async function importImage(file: File, replace?: string) {
@@ -22,11 +33,10 @@ export async function importImage(file: File, replace?: string) {
     }))
     return
   }
-  const ratio = Math.min(1, MAX_INITIAL / Math.max(bitmap.width, bitmap.height))
   addElement(
     {
       id: newId(), type: 'image', name: file.name, src: key, fit: 'contain', pixelated: bitmap.width <= PIXEL_ART,
-      x: 20, y: 20, w: bitmap.width * ratio, h: bitmap.height * ratio,
+      x: 20, y: 20, ...fitted(bitmap.width, bitmap.height),
     },
     { images: { [key]: url } },
   )

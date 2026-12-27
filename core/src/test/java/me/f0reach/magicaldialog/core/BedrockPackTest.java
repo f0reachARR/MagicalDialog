@@ -10,7 +10,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.awt.Color;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -19,6 +22,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import javax.imageio.ImageIO;
 import me.f0reach.magicaldialog.core.bedrock.BedrockForm;
 import me.f0reach.magicaldialog.core.bedrock.BedrockPack;
 import me.f0reach.magicaldialog.core.bedrock.BedrockPackBuilder;
@@ -145,6 +149,41 @@ final class BedrockPackTest {
         assertEquals("[90,40]", child(child(button, "hover"), "image2").get("offset").toString());
         assertEquals("[150,50]", child(screen, "selected2").get("offset").toString());
         assertFalse(child(button, "default").has("controls"));
+    }
+
+    @Test
+    void animationFramesAreLaidOutSideBySide() throws IOException {
+        // 横に並べると 4096 を超えるので、1 コマを 128x64 に縮める
+        final Design.Layer layer = new Design.Layer("l0", 0, 0, 160, 80, null, "a", 32, 2);
+        final Design design = new Design(1, "test", "", 200, 107, 1, true, List.of(
+            element("a", ElementType.BOX, 10, 10, "A", RUN, null, null),
+            element("b", ElementType.BOX, 0, 0, "B", null, null, "a")), List.of(), List.of(), 1, List.of(layer));
+        final BufferedImage strip = new BufferedImage(160, 80 * 32, BufferedImage.TYPE_INT_ARGB);
+        for (int i = 0; i < 32; i++) {
+            final var graphics = strip.createGraphics();
+            graphics.setColor(new Color(i * 8, 0, 0));
+            graphics.fillRect(0, i * 80, 160, 80);
+        }
+        final ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(strip, "png", png);
+        final BedrockPackBuilder builder = new BedrockPackBuilder();
+        builder.add(design, key -> png.toByteArray());
+        final Map<String, byte[]> files = files(builder.build());
+        final JsonObject ui = json(files, "ui/magicaldialog.json");
+        final JsonObject image =
+            child(child(child(child(child(screen(ui), "button0"), "cell"), "content"), "hover"), "image0");
+        assertEquals("[128,64]", image.get("uv_size").toString());
+        final JsonObject animation = ui.getAsJsonObject(image.get("uv").getAsString().replace("@magicaldialog.", ""));
+        assertEquals(32, animation.get("frame_count").getAsInt());
+        assertEquals(128, animation.get("frame_step").getAsInt());
+        assertEquals(10, animation.get("fps").getAsInt());
+        final BufferedImage out =
+            ImageIO.read(new ByteArrayInputStream(files.get(image.get("texture").getAsString() + ".png")));
+        assertEquals(List.of(4096, 64), List.of(out.getWidth(), out.getHeight()));
+        for (int i = 0; i < 32; i++) {
+            assertEquals(i * 8, out.getRGB(i * 128, 0) >> 16 & 255);
+            assertEquals(i * 8, out.getRGB(i * 128 + 127, 63) >> 16 & 255);
+        }
     }
 
     @Test

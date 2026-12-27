@@ -3,6 +3,10 @@ package me.f0reach.magicaldialog.core.bedrock;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +19,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import javax.imageio.ImageIO;
 import me.f0reach.magicaldialog.core.design.ActionType;
 import me.f0reach.magicaldialog.core.design.Design;
 import me.f0reach.magicaldialog.core.pack.PackBuilder;
@@ -26,7 +31,7 @@ import me.f0reach.magicaldialog.core.pack.ResourcePack;
  */
 public final class BedrockPackBuilder {
     /** 生成する定義を変えたら上げる。目印が変わり、古いパックの相手に新しい番号を送らずに済む。 */
-    private static final int REVISION = 2;
+    private static final int REVISION = 3;
     private static final String UI = "magicaldialog";
     private static final String COLLECTION = "form_buttons";
     private static final UUID PACK_ID = id("bedrock-pack");
@@ -36,6 +41,9 @@ public final class BedrockPackBuilder {
     private static final int TEXT_LAYER = 300;
     private static final int BUTTON_LAYER = 310;
     private static final int DESCRIPTION_LAYER = 900;
+    /** これより大きな画像は、端末によっては読み込めない。 */
+    private static final int MAX_TEXTURE = 4096;
+    private static final int TICKS_PER_SECOND = 20;
 
     private final ResourcePack pack = new ResourcePack();
     private final JsonObject screens = new JsonObject();
@@ -66,7 +74,13 @@ public final class BedrockPackBuilder {
         final List<String> textures = new ArrayList<>();
         for (int i = 0; i < images.size(); i++) {
             textures.add("textures/magicaldialog/" + name + "_" + i);
-            pack.put(textures.get(i) + ".png", images.get(i));
+            final Design.Layer layer = design.layers().get(i);
+            if (layer.isAnimated()) {
+                pack.put(textures.get(i) + ".png", sideBySide(images.get(i), layer, design.scale()));
+                screens.add(animationName(textures.get(i)), animation(layer, design.scale()));
+            } else {
+                pack.put(textures.get(i) + ".png", images.get(i));
+            }
         }
         screens.add(name, screen(form, textures));
         roots.add(named(name + "@" + UI + "." + name, new JsonObject()));
@@ -289,13 +303,59 @@ public final class BedrockPackBuilder {
         out.addProperty("texture", texture);
         out.addProperty("keep_ratio", false);
         if (layer.isAnimated()) {
-            // 統合版ではまだ動かさず、最初のコマだけを出す
-            out.add("uv", array(0, 0));
-            out.add("uv_size", array(layer.w() * scale, layer.h() * scale));
+            out.addProperty("uv", "@" + UI + "." + animationName(texture));
+            out.add("uv_size", array(frameWidth(layer, scale), frameHeight(layer, scale)));
+            // 表示するまでの時間の分だけ、コマを飛ばさない
+            out.addProperty("disable_anim_fast_forward", true);
         }
         // 画像は GUI の 4 倍などで焼いてあるので、縮小表示で文字が欠けないようにする
         out.addProperty("bilinear", true);
         return out;
+    }
+
+    private static String animationName(final String texture) {
+        return "anim_" + texture.substring(texture.lastIndexOf('/') + 1);
+    }
+
+    /** コマ送りは横方向にしか進まない。 */
+    private static JsonObject animation(final Design.Layer layer, final int scale) {
+        final JsonObject out = new JsonObject();
+        out.addProperty("anim_type", "flip_book");
+        out.add("initial_uv", array(0, 0));
+        out.addProperty("frame_count", layer.frames());
+        out.addProperty("frame_step", frameWidth(layer, scale));
+        // 速さは 1 秒あたりのコマ数の整数でしか指定できない
+        out.addProperty("fps", Math.max(1, Math.round((float) TICKS_PER_SECOND / layer.frameTicks())));
+        out.addProperty("easing", "linear");
+        return out;
+    }
+
+    private static int frameWidth(final Design.Layer layer, final int scale) {
+        return Math.min(layer.w() * scale, MAX_TEXTURE / layer.frames());
+    }
+
+    private static int frameHeight(final Design.Layer layer, final int scale) {
+        // 横を縮めたら縦も同じ割合で縮める
+        return Math.max(1, Math.round((float) layer.h() * frameWidth(layer, scale) / layer.w()));
+    }
+
+    /** 縦に並んだコマを横に並べ替える。 */
+    private static byte[] sideBySide(final byte[] png, final Design.Layer layer, final int scale) throws IOException {
+        final BufferedImage strip = ImageIO.read(new ByteArrayInputStream(png));
+        final int w = frameWidth(layer, scale);
+        final int h = frameHeight(layer, scale);
+        final int sourceHeight = layer.h() * scale;
+        final BufferedImage out = new BufferedImage(w * layer.frames(), h, BufferedImage.TYPE_INT_ARGB);
+        final var graphics = out.createGraphics();
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        for (int i = 0; i < layer.frames(); i++) {
+            final BufferedImage frame = strip.getSubimage(0, i * sourceHeight, strip.getWidth(), sourceHeight);
+            graphics.drawImage(frame, i * w, 0, w, h, null);
+        }
+        graphics.dispose();
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(out, "png", bytes);
+        return bytes.toByteArray();
     }
 
     private static JsonObject control(final String type, final Object w, final Object h) {

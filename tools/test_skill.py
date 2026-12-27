@@ -100,7 +100,7 @@ class SkillTest(unittest.TestCase):
 
     def test_小さい絵は整数倍に拡大する(self):
         _, art, _ = dialog.load(self.design({"id": "a", "type": "image", "src": "a.png", "x": 0, "y": 0, "w": 40, "h": 20}))
-        self.assertEqual((160, 80), art["a"].size)
+        self.assertEqual((160, 80), art["a", 0].size)
 
     def test_折り返し(self):
         self.assertEqual((["ab cd", "ef"], False), dialog.wrap("ab cd ef", 30, 3))
@@ -119,6 +119,56 @@ class SkillTest(unittest.TestCase):
         shown = self.run_script("preview", built, "--out", self.dir / "preview")
         self.assertEqual(0, shown.returncode, shown.stderr)
         self.assertEqual(8, len(list((self.dir / "preview").glob("*.png"))))
+
+    def strip(self, *colors):
+        image = Image.new("RGBA", (80, 40 * len(colors)))
+        for i, color in enumerate(colors):
+            image.paste(color, (i * 4, i * 40, 40 + i * 4, i * 40 + 40))
+        image.save(self.dir / "s.png")
+        return {"id": "m", "type": "image", "src": "s.png", "x": 5, "y": 0, "frames": len(colors), "hoverOf": "a"}
+
+    def test_動く画像は単独のレイヤーになり_全部のコマが同じ範囲で並ぶ(self):
+        still = {"id": "a", "type": "image", "src": "a.png", "x": 0, "y": 0}
+        moving = self.strip("red", "lime", "blue")
+        path = self.design(still, {**still, "id": "b", "hoverOf": "a"}, moving, {**still, "id": "c", "x": 60, "hoverOf": "a"})
+        d, art, _ = dialog.load(path)
+        self.assertEqual((20, 10), (d["elements"][2]["w"], d["elements"][2]["h"]))
+        baked = dialog.make_layers(d, art)
+        self.assertEqual({"key": "l2", "x": 5, "y": 0, "w": 12, "h": 10, "hover": "a", "frames": 3, "frameTicks": 2},
+                         d["layers"][2])
+        self.assertEqual(4, len(d["layers"]))
+        self.assertEqual((48, 120), baked["l2"].size)
+        self.assertEqual([(255, 0, 0, 255), (0, 255, 0, 255), (0, 0, 255, 255)],
+                         [baked["l2"].getpixel((20, 40 * i + 20)) for i in range(3)])
+        self.assertEqual(0, self.run_script("preview", path, "--out", self.dir / "p").returncode)
+        with Image.open(self.dir / "p/moving-m.gif") as gif:
+            self.assertEqual((3, 100), (gif.n_frames, gif.info["duration"]))
+        self.assertTrue((self.dir / "p/frames-m.png").exists())
+        self.assertProblem("only images with hoverOf", {**still, "frames": 2})
+        self.assertProblem("cannot be divided", still, {**moving, "frames": 7})
+        self.assertProblem("frameTicks must be", still, {**moving, "frameTicks": 0})
+
+    def test_上限がサーバーと一致する(self):
+        source = (ROOT / "core/src/main/java/me/f0reach/magicaldialog/core/design/DesignValidator.java").read_text()
+        for name in ("MAX_FRAMES", "MAX_STRIP_HEIGHT", "MAX_LAYER_PIXELS"):
+            value = re.search(rf"{name} = ([^;]+);", source)[1].replace("L", "")
+            self.assertEqual(eval(value), getattr(dialog, name), name)
+
+    def test_スキンが向きどおりに回る(self):
+        skin = Image.new("RGBA", (64, 64))
+        # 胴の右、前、左、後ろの面
+        for x, w, color in ((16, 4, "red"), (20, 8, "lime"), (28, 4, "blue"), (32, 8, "white")):
+            skin.paste(color, (x, 20, x + w, 32))
+        skin.save(self.dir / "skin.png")
+        run = subprocess.run([sys.executable, SKILL / "scripts/skin.py", self.dir / "skin.png", "--size", "88x112",
+                              "--frames", "4", "--start", "0", "--pitch", "0", "--out", self.dir / "t.png"],
+                             capture_output=True, text=True)
+        self.assertEqual((0, ""), (run.returncode, run.stderr))
+        strip = Image.open(self.dir / "t.png")
+        self.assertEqual((88, 448), strip.size)
+        seen = [tuple(v > 80 for v in strip.getpixel((44, 112 * i + 50))[:3]) for i in range(4)]
+        green, red, white, blue = (False, True, False), (True, False, False), (True,) * 3, (False, False, True)
+        self.assertEqual([green, red, white, blue], seen)
 
     def test_条件に応じて確認画像が変わる(self):
         when = {"type": "equals", "left": "{arg:tab}", "right": "x"}

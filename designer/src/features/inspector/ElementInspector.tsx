@@ -67,7 +67,7 @@ export function ElementInspector({ design, element: e }: { design: Design; eleme
 
       {e.type === 'live' && <LiveFields design={design} element={e} set={set} />}
       {e.type === 'box' && <BoxFields design={design} element={e} set={set} />}
-      {e.type === 'image' && <ImageFields element={e} set={set} />}
+      {e.type === 'image' && <ImageFields design={design} element={e} set={set} />}
 
       {canBeHovered(e) && (
         <>

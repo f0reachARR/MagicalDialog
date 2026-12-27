@@ -49,6 +49,10 @@ export interface DesignElement {
   src?: string
   fit?: 'contain' | 'cover' | 'stretch'
   pixelated?: boolean
+  /** コマ数。2 以上なら、src はコマを縦に並べた画像 */
+  frames?: number
+  /** 1 コマを見せるティック数（1 秒 = 20 ティック） */
+  frameTicks?: number
   // 共通
   action?: Action
   tooltip?: string
@@ -88,6 +92,9 @@ export interface Layer {
   element?: string
   /** この要素にカーソルが乗っている間だけ表示する */
   hover?: string
+  /** 2 以上なら、高さ h のコマを縦に並べた画像 */
+  frames?: number
+  frameTicks?: number
 }
 
 export interface Design {

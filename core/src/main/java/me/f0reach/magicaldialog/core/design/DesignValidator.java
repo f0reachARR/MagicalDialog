@@ -14,6 +14,8 @@ public final class DesignValidator {
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
 
     private static final int MAX_FRAMES = 64;
+    /** ブラウザーによっては、これより長い画像を作れない。 */
+    private static final int MAX_STRIP_HEIGHT = 32767;
     /** 1 枚の展開後の大きさ。最大のキャンバスを最大の解像度で焼いた画像 2 枚分。 */
     private static final long MAX_LAYER_PIXELS = 2L * 4096 * 2048;
 
@@ -62,6 +64,7 @@ public final class DesignValidator {
             check(l.element() == null || ids.contains(l.element()), Text.BAD_LAYER_ELEMENT.of());
             check(l.hover() == null || ids.contains(l.hover()), Text.BAD_LAYER_HOVER.of());
             check(l.frames() >= 1 && l.frames() <= MAX_FRAMES && l.frameTicks() >= 1 && l.frameTicks() <= 256
+                && l.h() * d.scale() * l.frames() <= MAX_STRIP_HEIGHT
                 && (long) l.w() * l.h() * d.scale() * d.scale() * l.frames() <= MAX_LAYER_PIXELS,
                 Text.BAD_ANIMATION.of(l.key()));
             check(!l.isAnimated() || l.hover() != null, Text.ANIMATION_NEEDS_HOVER.of(l.key()));

@@ -3,7 +3,7 @@ import { normalize, placeOnScreen, snapHeight, snapWidth } from './geometry'
 import { advance, layoutLive } from './metrics'
 import { emptyDesign } from './presets'
 import { ICONS } from './icons'
-import { groupLayers } from './layers'
+import { frameAt, groupLayers } from './layers'
 import { sampleDesign } from './sample'
 import type { DesignElement } from './types'
 
@@ -57,6 +57,17 @@ it('ホバー表示はホバー元ごとにまとめ、常に表示する画像�
   expect(groups.map((g) => [g.hover, g.members.map((m) => m.id)])).toEqual([
     [undefined, ['a', 'b']], ['a', ['h1', 'h3']], ['b', ['h2']],
   ])
+})
+
+it('動く画像は単独のレイヤーにし、ホバー表示でなければ動かさない', () => {
+  const image = { type: 'image' as const, frames: 4, frameTicks: 2 }
+  const elements = [
+    el('a', image), el('b'), el('h1', { hoverOf: 'b' }), el('h2', { ...image, hoverOf: 'b' }), el('h3', { hoverOf: 'b' }),
+  ]
+  const groups = groupLayers({ ...emptyDesign('x'), elements })
+  expect(groups.map((g) => g.members.map((m) => m.id))).toEqual([['a', 'b'], ['h1'], ['h2'], ['h3']])
+  expect([0, 1, 2, 7, 8].map((tick) => frameAt(elements[3], tick))).toEqual([0, 0, 1, 3, 0])
+  expect(frameAt(elements[0], 6)).toBe(0)
 })
 
 describe('見本', () => {

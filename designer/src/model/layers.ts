@@ -23,13 +23,23 @@ export const hitTest = (d: Design, x: number, y: number) =>
       x >= e.x && x < e.x + e.w && y >= e.y && y < e.y + e.h,
   )
 
+export const DEFAULT_FRAME_TICKS = 2
+export const MAX_FRAMES = 64
+
+/** コマ送りで動く画像か。クライアントの都合で、動かせるのはホバー表示だけ。 */
+export const isAnimated = (e: DesignElement) => e.type === 'image' && !!e.hoverOf && (e.frames ?? 1) > 1
+
+/** その時刻に見せるコマの番号。 */
+export const frameAt = (e: DesignElement, tick: number) =>
+  isAnimated(e) ? Math.floor(tick / (e.frameTicks ?? DEFAULT_FRAME_TICKS)) % e.frames! : 0
+
 export interface LayerGroup {
   element?: string
   hover?: string
   members: DesignElement[]
 }
 
-/** 表示条件のない要素が続く間は 1 枚にまとめ、条件付きの要素は 1 枚ずつに分ける。ホバー元ごとにも分ける。 */
+/** 表示条件のない要素が続く間は 1 枚にまとめ、条件付きの要素と動く画像は 1 枚ずつに分ける。ホバー元ごとにも分ける。 */
 export function groupLayers(d: Design): LayerGroup[] {
   const triggers = new Set(d.elements.flatMap((e) => (e.hoverOf ? [e.hoverOf] : [])))
   return [undefined, ...triggers].flatMap((hover) => {
@@ -37,7 +47,7 @@ export function groupLayers(d: Design): LayerGroup[] {
     for (const e of bakedElements(d, hover)) {
       const last = groups.at(-1)
       if (e.when) groups.push({ element: e.id, hover, members: [e] })
-      else if (last && !last.element) last.members.push(e)
+      else if (last && !last.element && !isAnimated(last.members[0]) && !isAnimated(e)) last.members.push(e)
       else groups.push({ hover, members: [e] })
     }
     return groups

@@ -12,8 +12,9 @@ You make a dialog from two things:
 - **A JSON design**: where each image goes, what can be clicked, and text that the server fills in.
 
 `scripts/dialog.py` checks the design, makes preview images, and packages it. It does not draw anything.
-`args` needs version 0.2.0 or later of the plugin; everything else works with any version.
-The script needs Python 3.9 or later and Pillow 10.1 or later. No Minecraft server is needed.
+`scripts/skin.py` draws a player skin as a standing or turning figure.
+`args` and animation need version 0.2.0 or later of the plugin; everything else works with any version.
+The scripts need Python 3.9 or later and Pillow 10.1 or later. No Minecraft server is needed.
 Paths here are relative to the folder of this file.
 
 ## Steps
@@ -30,7 +31,7 @@ Paths here are relative to the folder of this file.
 
    Add `--font <file>` (`.ttf`, `.otf` or `.ttc`) if live text is in Japanese or another non-Latin script. Give each dialog its own `--out` folder.
 
-   Open `normal.png`, `areas.png` (what can be clicked) and `hovers.png` (every hover state). Look at them; do not judge from the code. Fix the warnings, or tell the user why they are fine.
+   Open `normal.png`, `areas.png` (what can be clicked), `hovers.png` (every hover state), and `frames-<id>.png` if an image is animated. Look at them; do not judge from the code. Fix the warnings, or tell the user why they are fine.
 6. **Build** the folder and hand it over:
 
    ```sh
@@ -69,6 +70,18 @@ Its width in the preview is close to the game, but the letter shapes are not.
 
 **Hover description.** Give the item an `id`, then add images with `"hoverOf": "<id>"`: a highlight over the item, and a panel wherever you like. Place the panel's normal state as its own image and cover it with an opaque hover image of the same size. If the panel has ragged edges or a shadow, make the hover image cover all of the normal one, or the normal state shows through.
 Hover images cover live text and cannot contain any. If an item has a live price, keep its highlight transparent there.
+
+**Something that moves on hover.** An image with `hoverOf` can play frames; see "Animated image" in [reference.md](reference.md).
+The normal image stays visible underneath, so put an opaque hover image of the whole card between it and the animation, or the still picture shows through. Make the last frame lead back into the first. Keep it calm and small: 16 to 24 frames of one item, not of the whole canvas. At `scale` 4 the frames take four times the space of `scale` 2, which is enough for pixel art.
+
+**Character or skin selection.** Turn skin files into figures, at the real pixel size of the area (GUI size times `scale`):
+
+```sh
+python3 scripts/skin.py hero.png --size 176x224 --frames 1 --out hero-still.png
+python3 scripts/skin.py hero.png --size 176x224 --frames 24 --out hero-turn.png
+```
+
+Only skins that you have when you make the dialog can be shown. It cannot show the skin of whoever opens it. Use skins that the server owner may redistribute.
 
 **One image per part.** Export the background, each item, each label or tag, and each button as its own PNG with transparent surroundings. The server owner can then move, replace or remove one part in the web designer. It costs players nothing: images without conditions are merged into one layer when built.
 Do not bake items into the background. Put `action` on the item's own image; use a `hotspot` only when the click area should be larger than the picture or cover several images.
