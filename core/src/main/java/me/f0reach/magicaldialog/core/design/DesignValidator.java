@@ -72,6 +72,8 @@ public final class DesignValidator {
                 check(e.w() <= MAX_PICTURE && e.h() <= MAX_PICTURE, Text.BAD_ELEMENT_SIZE.of(e.id()));
             }
             check(e.list() == null || lists.contains(e.list()), Text.UNKNOWN_LIST.of(e.id(), e.list()));
+            check(!e.isLive() || d.list(e.list()).filter(l -> l.rows() > 1 && l.dy() % 9 != 0).isEmpty(),
+                Text.BAD_LIST_ROWS.of(e.list()));
             action(e.action(), allowConsole, e.id());
             page(e.action(), lists, e.id());
             if (e.when() != null) {

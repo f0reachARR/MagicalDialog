@@ -13,6 +13,7 @@ import me.f0reach.magicaldialog.dialog.Session;
 import me.f0reach.magicaldialog.placeholder.PlayerContext;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.plugin.Plugin;
 
 /** 検証済みのアクションを実行する。 */
@@ -69,9 +70,10 @@ public final class ActionExecutor {
         final PlayerContext context
     ) {
         if (action.close()) {
-            service.close(player);
+            service.close(player, session);
         }
         fire(player, session, action, context);
+        final InventoryView before = player.getOpenInventory();
         try {
             handler.accept(new Click(service, session, player, action.value(), context.inputs()));
         } catch (final RuntimeException | LinkageError e) {
@@ -79,23 +81,25 @@ public final class ActionExecutor {
                 session.bound().owner().getName(), session.dialogId()).toString(), e);
         }
         // 別の画面を開いたり閉じたりしていなければ描き直す。統合版では、押した時点で画面が閉じている
-        if (session.dialog().design().inputs().isEmpty() && !hasInventoryOpen(player)
+        if (session.dialog().design().inputs().isEmpty() && !hasOpenedInventory(player, before)
             && service.isShown(player, session) && !service.isOpening(player)) {
             service.redraw(player, session);
         }
     }
 
-    private static boolean hasInventoryOpen(final Player player) {
-        return switch (player.getOpenInventory().getType()) {
+    /** チェスト型のメニューからダイアログを開くと、サーバーではそのメニューが開いたままなので、変わったかどうかで見分ける。 */
+    private static boolean hasOpenedInventory(final Player player, final InventoryView before) {
+        final InventoryView now = player.getOpenInventory();
+        return switch (now.getType()) {
             case CRAFTING, CREATIVE -> false;
-            default -> true;
+            default -> now != before;
         };
     }
 
     /** コマンドなどが開いた画面を上書きしないよう、画面の操作は実行の前に済ませる。 */
     private void prepareScreen(final Player player, final Session session, final Design.Action action) {
         if (action.close() || action.type() == ActionType.CLOSE) {
-            service.close(player);
+            service.close(player, session);
             return;
         }
         final boolean staysOpen = switch (action.type()) {

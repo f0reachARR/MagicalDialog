@@ -8,7 +8,7 @@ package me.f0reach.magicaldialog.core.pack;
  *
  * <p>位置はタイルの大きさを単位とする格子で表す。横は画面中央、縦はキャンバス上端が基準になる。
  */
-public record HoverTile(char character, int color) {
+public record HoverTile(int character, int color) {
     static final int TEXTURE = 256;
     static final int CENTER_COLUMN = 8;
     /** 赤の上位 4 ビット。名前付きの色は 0、5、A、F、その影は 0、1、2、3 なので重ならない。 */

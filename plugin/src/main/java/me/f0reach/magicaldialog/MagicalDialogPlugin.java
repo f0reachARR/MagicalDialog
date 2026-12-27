@@ -39,6 +39,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class MagicalDialogPlugin extends JavaPlugin {
     private WebServer web;
     private DialogService service;
+    private LibraryLoader loader;
 
     @Override
     public void onEnable() {
@@ -68,10 +69,10 @@ public final class MagicalDialogPlugin extends JavaPlugin {
             config.hoverEffects(), bedrock, registrations::behavior);
         final ActionExecutor actions = new ActionExecutor(this, service, config.consoleActions());
         getServer().getPluginManager().registerEvents(packs, this);
-        final LibraryLoader loader = new LibraryLoader(this, library, registrations, () -> getLogger().info(
+        loader = new LibraryLoader(this, library, registrations, () -> getLogger().info(
             Text.STARTED.of(library.snapshot().dialogs().size(), web.port()).toString()));
         getServer().getPluginManager().registerEvents(loader, this);
-        final ApiService api = new ApiService(registrations, loader, service);
+        final ApiService api = new ApiService(library, registrations, loader, service);
         getServer().getPluginManager().registerEvents(api, this);
         getServer().getServicesManager().register(MagicalDialog.class, api, this, ServicePriority.Normal);
         final DialogListener listener = new DialogListener(this, service, actions, contexts);
@@ -99,6 +100,12 @@ public final class MagicalDialogPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (service != null) {
+            service.stop();
+        }
+        if (loader != null) {
+            loader.stop();
+        }
         if (web != null) {
             web.stop();
         }

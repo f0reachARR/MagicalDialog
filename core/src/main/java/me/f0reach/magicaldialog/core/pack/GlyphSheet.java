@@ -25,8 +25,11 @@ final class GlyphSheet {
     /** フォントのアトラスは 256x256 で、これを超えるグリフは描画されない。 */
     private static final int MAX_TEXTURE = 256;
     private static final int MARKER = 0x01000000;
-    private static final char FIRST = '\uE000';
-    private static final char LAST = '\uF7FF';
+    private static final int FIRST = 0xE000;
+    private static final int LAST = 0xF7FF;
+    /** 商品ごとの画像は何千にもなるので、足りなければ追加の私用領域も使う。 */
+    private static final int EXTRA_FIRST = 0xF0000;
+    private static final int EXTRA_LAST = 0xFFFFD;
 
     private final ResourcePack pack;
     private final Design design;
@@ -34,8 +37,8 @@ final class GlyphSheet {
     private final JsonArray providers = new JsonArray();
     /** 一覧の枠のように、同じ絵を何か所にも出すことがある。画像も文字も、同じものは使い回す。 */
     private final Map<Pixels, String> files = new HashMap<>();
-    private final Map<Definition, Character> characters = new HashMap<>();
-    private char next = FIRST;
+    private final Map<Definition, Integer> characters = new HashMap<>();
+    private int next = FIRST;
 
     private record Pixels(IntBuffer argb, int width) {
     }
@@ -114,7 +117,7 @@ final class GlyphSheet {
                     continue;
                 }
                 // 大きさと位置はシェーダーが決めるので、フォント上の寸法は仮の値でよい
-                final char character = define(out, 8, 7);
+                final int character = define(out, 8, 7);
                 tiles.add(new HoverTile(character, HoverTile.color(column, row, scale, design.contentHeight())));
             }
         }
@@ -175,7 +178,7 @@ final class GlyphSheet {
         return new Glyph(x, advance, define(out, height, BASELINE - y));
     }
 
-    private char define(final BufferedImage image, final int height, final int ascent)
+    private int define(final BufferedImage image, final int height, final int ascent)
         throws IOException, InvalidDesignException {
         final int w = image.getWidth();
         final Pixels pixels =
@@ -187,17 +190,18 @@ final class GlyphSheet {
             pack.put("assets/" + PackBuilder.NAMESPACE + "/textures/" + name, Images.encode(image));
         }
         final Definition definition = new Definition(name, height, ascent);
-        final Character known = characters.get(definition);
+        final Integer known = characters.get(definition);
         if (known != null) {
             return known;
         }
-        if (next > LAST) {
+        if (next > EXTRA_LAST) {
             throw new InvalidDesignException(Text.TOO_MANY_GLYPHS.of());
         }
-        final char character = next++;
+        final int character = next;
+        next = next == LAST ? EXTRA_FIRST : next + 1;
         characters.put(definition, character);
         final JsonArray chars = new JsonArray();
-        chars.add(String.valueOf(character));
+        chars.add(Character.toString(character));
         final JsonObject provider = new JsonObject();
         provider.addProperty("type", "bitmap");
         provider.addProperty("file", PackBuilder.NAMESPACE + ":" + name);

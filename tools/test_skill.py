@@ -212,7 +212,7 @@ class SkillTest(unittest.TestCase):
 
     def test_上限がサーバーと一致する(self):
         source = (ROOT / "core/src/main/java/me/f0reach/magicaldialog/core/design/DesignValidator.java").read_text()
-        for name in ("MAX_FRAMES", "MAX_FRAME_TICKS", "MAX_STRIP_HEIGHT", "MAX_LAYER_PIXELS", "MAX_CELLS", "MAX_PICTURE"):
+        for name in ("MAX_FRAMES", "MAX_FRAME_TICKS", "MAX_STRIP_HEIGHT", "MAX_LAYER_PIXELS", "MAX_CELLS", "MAX_PICTURE", "MAX_PICTURES"):
             value = re.search(rf"{name} = ([^;]+);", source)[1].replace("L", "")
             self.assertEqual(eval(value), getattr(dialog, name), name)
 

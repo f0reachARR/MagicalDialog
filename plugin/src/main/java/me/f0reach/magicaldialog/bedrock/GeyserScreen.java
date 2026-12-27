@@ -100,6 +100,15 @@ public final class GeyserScreen implements BedrockScreen, EventRegistrar {
         this.clicks = clicks;
     }
 
+    /** Player の closeDialog は、Geyser が変換したダイアログにしか効かない。 */
+    @Override
+    public void close(final Player player) {
+        final GeyserConnection connection = GeyserApi.api().connectionByUuid(player.getUniqueId());
+        if (connection != null) {
+            connection.closeForm();
+        }
+    }
+
     @Override
     public void show(
         final Player player, final Session session, final BedrockForm form, final PlayerContext context

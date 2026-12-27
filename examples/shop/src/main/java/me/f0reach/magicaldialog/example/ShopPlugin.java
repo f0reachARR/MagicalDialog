@@ -1,6 +1,7 @@
 package me.f0reach.magicaldialog.example;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -18,6 +19,9 @@ public final class ShopPlugin extends JavaPlugin {
 
     /** Stands for an economy plugin. */
     private final Map<UUID, Integer> balances = new ConcurrentHashMap<>();
+
+    /** Players whose purchase has not finished, so that a second click does not buy twice. */
+    private final Set<UUID> buying = ConcurrentHashMap.newKeySet();
 
     @Override
     public void onEnable() {
@@ -52,23 +56,36 @@ public final class ShopPlugin extends JavaPlugin {
     }
 
     /** Always check again on the server. The balance may have changed since the dialog was drawn. */
-    private void buy(final Player player, final Gem gem) {
+    private boolean buy(final Player player, final Gem gem) {
         if (balance(player) < gem.price()) {
             player.sendRichMessage("<red>You cannot afford this");
-            return;
+            return false;
         }
         balances.put(player.getUniqueId(), balance(player) - gem.price());
         player.sendRichMessage("<green>You bought: " + gem.name());
         getLogger().info(player.getName() + " bought " + gem.id());
+        return true;
     }
 
     /** Pretends that the purchase has to wait for a database. */
     private void buyLater(final DialogClick click) {
+        final UUID buyer = click.player().getUniqueId();
         final Gem gem = Gem.ALL.stream().filter(g -> g.id().equals(click.args().get("gem"))).findFirst().orElseThrow();
-        getServer().getAsyncScheduler().runDelayed(this, task ->
-            click.player().getScheduler().run(this, now -> {
-                buy(click.player(), gem);
-                click.refresh();
-            }, null), 200, TimeUnit.MILLISECONDS);
+        if (!buying.add(buyer)) {
+            return;
+        }
+        getServer().getAsyncScheduler().runDelayed(this, task -> {
+            final boolean scheduled = click.player().getScheduler().execute(this, () -> {
+                buying.remove(buyer);
+                if (buy(click.player(), gem)) {
+                    click.refresh();
+                } else {
+                    click.close();
+                }
+            }, () -> buying.remove(buyer), 1);
+            if (!scheduled) {
+                buying.remove(buyer);
+            }
+        }, 200, TimeUnit.MILLISECONDS);
     }
 }

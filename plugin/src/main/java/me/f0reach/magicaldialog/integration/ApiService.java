@@ -9,7 +9,9 @@ import me.f0reach.magicaldialog.api.DialogBehavior;
 import me.f0reach.magicaldialog.api.DialogDesign;
 import me.f0reach.magicaldialog.api.MagicalDialog;
 import me.f0reach.magicaldialog.api.OpenResult;
+import me.f0reach.magicaldialog.core.DialogLibrary;
 import me.f0reach.magicaldialog.core.design.DesignValidator;
+import me.f0reach.magicaldialog.core.design.InvalidDesignException;
 import me.f0reach.magicaldialog.dialog.DialogService;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -19,24 +21,37 @@ import org.bukkit.plugin.Plugin;
 
 /** 他のプラグインに見せる入口。 */
 public final class ApiService implements MagicalDialog, Listener {
+    private final DialogLibrary library;
     private final Registrations registrations;
     private final LibraryLoader loader;
     private final DialogService service;
 
-    public ApiService(final Registrations registrations, final LibraryLoader loader, final DialogService service) {
+    public ApiService(
+        final DialogLibrary library, final Registrations registrations, final LibraryLoader loader,
+        final DialogService service
+    ) {
+        this.library = library;
         this.registrations = registrations;
         this.loader = loader;
         this.service = service;
     }
 
     @Override
-    public void register(final Plugin owner, final DialogDesign design) {
-        registrations.design(owner, design);
-        loader.request();
+    public CompletableFuture<Void> register(final Plugin owner, final DialogDesign design) {
+        final DialogLibrary.Provided dialog = new DialogLibrary.Provided(design.json(), design.images());
+        try {
+            library.check(dialog);
+        } catch (final InvalidDesignException | IOException | RuntimeException e) {
+            throw new IllegalArgumentException("dialog " + design.id() + ": " + e.getMessage(), e);
+        }
+        registrations.design(owner, design.id(), dialog);
+        return loader.request();
     }
 
     @Override
-    public void registerImages(final Plugin owner, final String set, final Map<String, byte[]> pngs) {
+    public CompletableFuture<Void> registerImages(
+        final Plugin owner, final String set, final Map<String, byte[]> pngs
+    ) {
         if (!DesignValidator.KEY.matcher(set).matches()) {
             throw new IllegalArgumentException("invalid name of an image set: " + set);
         }
@@ -46,7 +61,7 @@ public final class ApiService implements MagicalDialog, Listener {
             }
         });
         registrations.images(owner, set, pngs);
-        loader.request();
+        return loader.request();
     }
 
     private static boolean isPng(final byte[] png) {

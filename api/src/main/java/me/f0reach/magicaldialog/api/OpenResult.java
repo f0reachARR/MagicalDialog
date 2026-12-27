@@ -14,6 +14,6 @@ public enum OpenResult {
     REPLACED,
     /** The player left. */
     LEFT,
-    /** The {@link DialogBehavior} threw an exception, which was written to the server log. */
+    /** Something threw an exception, such as the {@link DialogBehavior}. It was written to the server log. */
     FAILED
 }

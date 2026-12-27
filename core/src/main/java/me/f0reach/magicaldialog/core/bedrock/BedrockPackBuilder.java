@@ -41,7 +41,7 @@ import me.f0reach.magicaldialog.core.pack.ResourcePack;
  */
 public final class BedrockPackBuilder {
     /** 生成する定義を変えたら上げる。目印が変わり、古いパックの相手に新しい番号を送らずに済む。 */
-    private static final int REVISION = 6;
+    private static final int REVISION = 7;
     private static final String UI = "magicaldialog";
     private static final String COLLECTION = "form_buttons";
     private static final UUID PACK_ID = id("bedrock-pack");
@@ -402,7 +402,7 @@ public final class BedrockPackBuilder {
         final JsonObject out = control("label", "100%", "default");
         out.addProperty("text", "#form_button_text");
         out.addProperty("text_alignment", element.align() == null ? "left" : element.align());
-        out.addProperty("shadow", Boolean.TRUE.equals(element.shadow()));
+        out.addProperty("shadow", !Boolean.FALSE.equals(element.shadow()));
         out.add("color", array((rgb >> 16) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f));
         final JsonObject text = new JsonObject();
         text.addProperty("binding_name", "#form_button_text");

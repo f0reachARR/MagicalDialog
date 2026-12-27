@@ -25,7 +25,7 @@ PADDING, ROW = 4, 9
 VISIBLE_ALPHA = 26  # the game does not draw pixels below this
 MAX_FRAMES, MAX_FRAME_TICKS, MAX_STRIP_HEIGHT, MAX_LAYER_PIXELS = 64, 20, 32767, 2 * 4096 * 2048
 MAX_FIGURES = 32
-MAX_CELLS, MAX_LAYERS, MAX_PICTURE = 64, 256, 256
+MAX_CELLS, MAX_LAYERS, MAX_PICTURE, MAX_PICTURES = 64, 256, 256, 298
 GLYPH_WIDTHS = {}  # ASCII advance in GUI pixels; everything else is 6 unless full width
 for chars, width in [("!',.:;i|", 2), ("`l", 3), ('"()*I[]t{} ', 4), ("<>fk", 5), ("@~", 7)]:
     GLYPH_WIDTHS.update(dict.fromkeys(chars, width))
@@ -268,7 +268,8 @@ def load(path):
         outside = e["x"] < 0 or e["y"] < 0 or e["x"] + e["w"] + dx > width or e["y"] + e["h"] + dy > height
         require(not outside or kind != "picture" and not (e.get("list") and kind == "image"),
                 f"{where}: part of it is outside the canvas")
-        require(kind != "live" or dy % ROW == 0, f"{where}: dy of a list with live text must be a multiple of {ROW}")
+        grid = lists.get(e.get("list"), {})
+        require(kind != "live" or grid.get("rows", 1) == 1 or grid["dy"] % ROW == 0, f"{where}: dy of a list with live text must be a multiple of {ROW}")
         if outside:
             warnings.append(f"{where}: part of it is outside the canvas and will be "
                             + ("moved inside" if kind == "figure" else "cut off"))
@@ -432,6 +433,8 @@ def make_layers(d, art):
     by_id = {e["id"]: e for e in d["elements"]}
     count = sum(len(cells(d, by_id.get(layer.get("element"), {}))) for layer in d["layers"])
     require(count <= MAX_LAYERS, f"too many layers: conditions, lists and hover images may use at most {MAX_LAYERS}")
+    count += sum(len(cells(d, e)) for e in d["elements"] if e["type"] in ("figure", "picture"))
+    require(count <= MAX_PICTURES, f"too many layers: together with figures and pictures, at most {MAX_PICTURES}")
     return baked
 
 
