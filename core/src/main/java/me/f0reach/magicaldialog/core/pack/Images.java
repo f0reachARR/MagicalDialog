@@ -1,5 +1,6 @@
 package me.f0reach.magicaldialog.core.pack;
 
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -11,7 +12,7 @@ import me.f0reach.magicaldialog.core.design.Design;
 import me.f0reach.magicaldialog.core.design.InvalidDesignException;
 import me.f0reach.magicaldialog.core.message.Text;
 
-final class Images {
+public final class Images {
     /** シェーダーは不透明度 0.1 未満の画素を描かない。 */
     private static final int VISIBLE_ALPHA = 26;
 
@@ -33,7 +34,36 @@ final class Images {
         }
     }
 
-    static byte[] encode(final BufferedImage image) throws IOException {
+    /** 縦横比を保って中央に収める。拡大はドット絵のまま行う。 */
+    static BufferedImage fit(final BufferedImage source, final int w, final int h) {
+        final double ratio = Math.min((double) w / source.getWidth(), (double) h / source.getHeight());
+        final int innerW = Math.max(1, (int) Math.round(source.getWidth() * ratio));
+        final int innerH = Math.max(1, (int) Math.round(source.getHeight() * ratio));
+        final BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        final var graphics = out.createGraphics();
+        graphics.drawImage(ratio < 1 ? shrink(source, innerW, innerH) : source,
+            (w - innerW) / 2, (h - innerH) / 2, innerW, innerH, null);
+        graphics.dispose();
+        return out;
+    }
+
+    /** 一度に半分までしか縮めない。それ以上だと、読まれない画素ができて細い線が消える。 */
+    public static BufferedImage shrink(final BufferedImage source, final int w, final int h) {
+        BufferedImage image = source;
+        do {
+            final int nextW = Math.max(w, (image.getWidth() + 1) / 2);
+            final int nextH = Math.max(h, (image.getHeight() + 1) / 2);
+            final BufferedImage next = new BufferedImage(nextW, nextH, BufferedImage.TYPE_INT_ARGB_PRE);
+            final var graphics = next.createGraphics();
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            graphics.drawImage(image, 0, 0, nextW, nextH, null);
+            graphics.dispose();
+            image = next;
+        } while (image.getWidth() > w || image.getHeight() > h);
+        return image;
+    }
+
+    public static byte[] encode(final BufferedImage image) throws IOException {
         final ByteArrayOutputStream png = new ByteArrayOutputStream();
         ImageIO.write(image, "png", png);
         return png.toByteArray();

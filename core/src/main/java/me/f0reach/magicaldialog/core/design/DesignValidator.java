@@ -1,6 +1,7 @@
 package me.f0reach.magicaldialog.core.design;
 
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import me.f0reach.magicaldialog.core.message.Message;
@@ -15,6 +16,10 @@ public final class DesignValidator {
 
     /** 統合版では画像と文字の重なり順の間に収める必要がある。 */
     private static final int MAX_FIGURES = 32;
+    /** 統合版で画像に使える重なり順。この上に文字を置く。 */
+    private static final int MAX_PICTURES = 298;
+    private static final int MAX_CELLS = 64;
+    private static final int MAX_PICTURE = 256;
     private static final int MAX_FRAMES = 64;
     /** 統合版では、これより遅くできない。 */
     private static final int MAX_FRAME_TICKS = 20;
@@ -37,6 +42,14 @@ public final class DesignValidator {
         check(d.layers().size() <= 256, Text.TOO_MANY_LAYERS.of());
         check(d.buttons().size() <= 64 && d.inputs().size() <= 64, Text.TOO_MANY_WIDGETS.of());
 
+        final Set<String> lists = new HashSet<>();
+        for (final Design.Grid l : d.lists()) {
+            check(l != null && l.key() != null && KEY.matcher(l.key()).matches(), Text.BAD_LIST_KEY.of());
+            check(lists.add(l.key()), Text.DUPLICATE_LIST_KEY.of(l.key()));
+            check(l.columns() >= 1 && l.rows() >= 1 && l.columns() <= MAX_CELLS && l.rows() <= MAX_CELLS
+                && l.size() <= MAX_CELLS && (l.columns() == 1 || l.dx() > 0) && (l.rows() == 1 || l.dy() > 0)
+                && l.dx() >= 0 && l.dy() >= 0 && l.dx() <= 1024 && l.dy() <= 1024, Text.BAD_LIST_SIZE.of(l.key(), MAX_CELLS));
+        }
         final Set<String> ids = new HashSet<>();
         for (final Design.Element e : d.elements()) {
             check(e != null && e.id() != null && KEY.matcher(e.id()).matches(), Text.BAD_ELEMENT_ID.of());
@@ -52,7 +65,15 @@ public final class DesignValidator {
                 check(e.skin() == null || ID.matcher(e.skin()).matches(), Text.BAD_SKIN.of(e.id()));
                 template(e.player(), e.id());
             }
+            if (e.isPicture()) {
+                check(e.set() != null && KEY.matcher(e.set()).matches(), Text.BAD_PICTURE_SET.of(e.id()));
+                check(e.picture() != null && !e.picture().isBlank(), Text.NO_PICTURE.of(e.id()));
+                // 最大の画像でも、文字の数と展開後の大きさが際限なく増えないようにする
+                check(e.w() <= MAX_PICTURE && e.h() <= MAX_PICTURE, Text.BAD_ELEMENT_SIZE.of(e.id()));
+            }
+            check(e.list() == null || lists.contains(e.list()), Text.UNKNOWN_LIST.of(e.id(), e.list()));
             action(e.action(), allowConsole, e.id());
+            page(e.action(), lists, e.id());
             if (e.when() != null) {
                 check(e.when().type() != null, Text.BAD_CONDITION.of(e.id()));
             }
@@ -62,9 +83,12 @@ public final class DesignValidator {
                 check(e.type().isBaked() || e.isFigure(), Text.BAD_HOVER_TYPE.of(e.id()));
                 check(d.element(e.hoverOf()).filter(t -> t.hoverOf() == null && !t.isLive()).isPresent(),
                     Text.BAD_HOVER_TARGET.of(e.id()));
+                check(d.element(e.hoverOf()).filter(t -> Objects.equals(t.list(), e.list())).isPresent(),
+                    Text.HOVER_IN_OTHER_LIST.of(e.id()));
             }
         }
-        check(d.elements().stream().filter(Design.Element::isFigure).count() <= MAX_FIGURES, Text.TOO_MANY_FIGURES.of(MAX_FIGURES));
+        expanded(d.expanded());
+        check(d.expanded().elements().stream().filter(Design.Element::isFigure).count() <= MAX_FIGURES, Text.TOO_MANY_FIGURES.of(MAX_FIGURES));
         final Set<String> layerKeys = new HashSet<>(d.skins());
         for (final Design.Layer l : d.layers()) {
             check(l != null && l.key() != null && KEY.matcher(l.key()).matches(), Text.BAD_LAYER_KEY.of());
@@ -107,7 +131,29 @@ public final class DesignValidator {
             template(b.label(), button);
             template(b.tooltip(), button);
             action(b.action(), allowConsole, button);
+            page(b.action(), lists, button);
         }
+    }
+
+    /** 枠の数だけ並べた後の大きさ。 */
+    private static void expanded(final Design d) throws InvalidDesignException {
+        check(d.elements().size() <= 512, Text.TOO_MANY_ELEMENTS.of());
+        final long pictures = d.elements().stream().filter(e -> e.isFigure() || e.isPicture()).count();
+        check(d.layers().size() <= 256 && d.layers().size() + pictures <= MAX_PICTURES, Text.TOO_MANY_LAYERS.of());
+        for (final Design.Element e : d.elements()) {
+            check(!e.isPicture() || e.x() >= 0 && e.y() >= 0
+                && e.x() + e.w() <= d.width() && e.y() + e.h() <= d.height(), Text.PICTURE_OUT_OF_CANVAS.of(e.id()));
+        }
+        for (final Design.Layer l : d.layers()) {
+            check(l.element() == null && l.hover() == null
+                || l.x() <= d.width() - l.w() && l.y() <= d.height() - l.h(), Text.LAYER_OUT_OF_CANVAS.of());
+        }
+    }
+
+    private static void page(final Design.Action a, final Set<String> lists, final Object where)
+        throws InvalidDesignException {
+        check(a == null || a.type() != ActionType.NEXT && a.type() != ActionType.PREVIOUS || lists.contains(a.value()),
+            Text.UNKNOWN_LIST.of(where, a == null ? null : a.value()));
     }
 
     /** 開くときに初めて失敗しないよう、値を埋めない状態で一度変換してみる。 */

@@ -34,6 +34,7 @@ import me.f0reach.magicaldialog.core.figure.FigureTable;
 import me.f0reach.magicaldialog.core.figure.SkinImage;
 import me.f0reach.magicaldialog.core.pack.CompiledDialog;
 import me.f0reach.magicaldialog.core.pack.PackBuilder;
+import me.f0reach.magicaldialog.core.pack.PictureSets;
 import me.f0reach.magicaldialog.core.text.FontMetrics;
 import me.f0reach.magicaldialog.core.text.LiveTextLayout;
 import me.f0reach.magicaldialog.core.text.RenderContext;
@@ -62,7 +63,8 @@ final class FigureTest {
         final String skin, final String player, final boolean spin
     ) {
         return new Design.Element(id, ElementType.FIGURE, x, y, w, h,
-            null, null, null, null, null, null, null, hoverOf, skin, player, spin);
+            null, null, null, null, null, null, null, hoverOf, skin, player, spin,
+            null, null, null, null);
     }
 
     private static Design design(final Design.Element... elements) {
@@ -165,10 +167,10 @@ final class FigureTest {
 
         final Component[] overlay = new Component[1];
         final Component canvas = new CanvasComposer(new LiveTextLayout(FontMetrics.load())).compose(dialog, CONTEXT,
-            new CanvasComposer.Interactions(e -> null, tiles -> {
+            new CanvasComposer.Interactions((e, context) -> null, tiles -> {
                 overlay[0] = tiles;
                 return HoverEvent.showText(tiles);
-            }, e -> e.isViewer() ? new CanvasComposer.Skin(ObjectContents.playerHead("Steve"), false) : null));
+            }, (e, context) -> e.isViewer() ? new CanvasComposer.Skin(ObjectContents.playerHead("Steve"), false) : null));
         final List<ObjectComponent> shown = heads(canvas);
         assertEquals(1, shown.size());
         assertEquals(0, shown.getFirst().shadowColor().value() >>> 11 & 3);
@@ -229,7 +231,7 @@ final class FigureTest {
         final byte[] skin = skin(64, false);
         final BedrockPackBuilder builder = new BedrockPackBuilder();
         builder.add(design, key -> skin);
-        final BedrockPackBuilder again = new BedrockPackBuilder(builder.strips());
+        final BedrockPackBuilder again = new BedrockPackBuilder(builder.strips(), PictureSets.EMPTY);
         again.add(design, key -> skin);
         assertSame(builder.strips().values().iterator().next(), again.strips().values().iterator().next());
         final BedrockPack pack = builder.build();

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import me.f0reach.magicaldialog.core.canvas.Conditions;
 import me.f0reach.magicaldialog.core.design.Design;
 import me.f0reach.magicaldialog.core.figure.SkinImage;
@@ -20,7 +21,9 @@ import me.f0reach.magicaldialog.core.text.Template;
  * @param buttons     押せる要素。フォームのボタン番号の順
  * @param live        動的テキスト。ボタンの後ろに、同じくボタンとして並べる
  * @param figures     スキンが人によって変わる立体。動的テキストの後ろに、画像付きのボタンとして並べる
- * @param conditional 表示条件を持つ要素
+ * @param pictures    開くたびに絵が決まる要素。立体の後ろに、画像付きのボタンとして並べる
+ * @param textures    pictures の要素 ID と画像の名前ごとの、パック内の場所
+ * @param conditional 出ないことがある要素。同じ条件のものは 1 つにまとめてある
  */
 public record BedrockForm(
     Design design,
@@ -28,6 +31,8 @@ public record BedrockForm(
     List<Design.Element> buttons,
     List<Design.Element> live,
     List<Figure> figures,
+    List<Design.Element> pictures,
+    Map<String, Map<String, String>> textures,
     List<Design.Element> conditional
 ) {
     /** 立体 1 つ。スキンが決まってから描く。 */
@@ -64,7 +69,7 @@ public record BedrockForm(
     public String title(final RenderContext context, final String selected) {
         final StringBuilder out = new StringBuilder(marker);
         for (int i = 0; i < conditional.size(); i++) {
-            if (Conditions.test(conditional.get(i).when(), context)) {
+            if (Conditions.scope(conditional.get(i), context) != null) {
                 out.append(visible(i));
             }
         }
@@ -76,19 +81,28 @@ public record BedrockForm(
         return out.append(BedrockText.RESET).append(design.title().isBlank() ? design.id() : design.title()).toString();
     }
 
+    /** pictures の順に並ぶ、パック内の画像の場所。出すものがなければ空。 */
+    public List<String> pictures(final RenderContext context) {
+        return pictures.stream().map(e -> {
+            final RenderContext scope = Conditions.scope(e, context);
+            return scope == null ? "" : textures.get(e.id()).getOrDefault(Template.plain(e.picture(), scope), "");
+        }).toList();
+    }
+
     /**
-     * フォームに並べる文字。立体の分は含まない。並び順がパック側の collection_index と一致する。
+     * フォームに並べる文字。立体と画像の分は含まない。並び順がパック側の collection_index と一致する。
      * 番号がずれないよう数は変えず、表示条件を満たさない要素は空にする。中身を送ると、標準の見た目の相手に見えてしまう。
      */
     public List<String> entries(final RenderContext context) {
         final List<String> out = new ArrayList<>();
         for (final Design.Element element : buttons) {
-            out.add(Conditions.test(element.when(), context) ? label(element, context) : "");
+            final RenderContext scope = Conditions.scope(element, context);
+            out.add(scope == null ? "" : label(element, scope));
         }
         for (final Design.Element element : live) {
-            out.add(Conditions.test(element.when(), context)
-                ? BedrockText.of(Template.render(element.text() == null ? "" : element.text(), context))
-                : "");
+            final RenderContext scope = Conditions.scope(element, context);
+            out.add(scope == null ? ""
+                : BedrockText.of(Template.render(element.text() == null ? "" : element.text(), scope)));
         }
         return out;
     }

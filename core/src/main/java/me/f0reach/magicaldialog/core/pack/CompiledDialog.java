@@ -15,6 +15,7 @@ import net.kyori.adventure.key.Key;
  * @param hits   要素 ID ごとの透明なクリック領域
  * @param skins  パックに同梱したスキン
  * @param figures 要素 ID ごとの、立体で描く文字
+ * @param pictures 要素 ID と画像の名前ごとの、差し替える絵
  */
 public record CompiledDialog(
     Design design,
@@ -23,7 +24,8 @@ public record CompiledDialog(
     Map<String, List<Layer<HoverTile>>> hovers,
     Map<String, List<Glyph>> hits,
     Map<String, PackedSkin> skins,
-    Map<String, FigureSprite> figures
+    Map<String, FigureSprite> figures,
+    Map<String, Map<String, List<Glyph>>> pictures
 ) {
     /** @param texture textures/ と拡張子を除いた場所 */
     public record PackedSkin(Key texture, boolean slim) {

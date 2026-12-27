@@ -8,6 +8,8 @@ public enum ElementType {
     @SerializedName("live") LIVE,
     /** スキンの全身を立体で描く。 */
     @SerializedName("figure") FIGURE,
+    /** 他のプラグインが登録した画像のうち、開くときに決まる 1 枚。 */
+    @SerializedName("picture") PICTURE,
     @SerializedName("hotspot") HOTSPOT;
 
     /** ブラウザで画像に焼き込まれる種類か。 */

@@ -1,10 +1,12 @@
 package me.f0reach.magicaldialog.core.canvas;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 import me.f0reach.magicaldialog.core.design.Design;
 import me.f0reach.magicaldialog.core.pack.CompiledDialog;
@@ -58,14 +60,14 @@ public final class CanvasComposer {
      * @param skin    同梱ではないスキンを、要素の指定から決める。決まらなければ null
      */
     public record Interactions(
-        Function<Design.Element, ClickEvent<?>> click,
+        BiFunction<Design.Element, RenderContext, ClickEvent<?>> click,
         Function<Component, HoverEvent<?>> overlay,
-        Function<Design.Element, Skin> skin
+        BiFunction<Design.Element, RenderContext, Skin> skin
     ) {
         public Interactions(
             final Function<Design.Element, ClickEvent<?>> click, final Function<Component, HoverEvent<?>> overlay
         ) {
-            this(click, overlay, element -> null);
+            this((element, context) -> click.apply(element), overlay, (element, context) -> null);
         }
     }
 
@@ -75,15 +77,23 @@ public final class CanvasComposer {
 
     public Component compose(final CompiledDialog dialog, final RenderContext context, final Interactions interactions) {
         final Design design = dialog.design();
-        final Predicate<Design.Element> visible = e -> Conditions.test(e.when(), context);
+        // 表示する要素と、その中で使う値
+        final Map<String, RenderContext> visible = new HashMap<>();
+        for (final Design.Element element : design.elements()) {
+            final RenderContext scope = Conditions.scope(element, context);
+            if (scope != null) {
+                visible.put(element.id(), scope);
+            }
+        }
         final int rows = design.rows();
         final List<List<PlacedText>> texts = new ArrayList<>();
         for (int i = 0; i < rows; i++) {
             texts.add(new ArrayList<>());
         }
         for (final Design.Element element : design.elements()) {
-            if (element.isLive() && visible.test(element)) {
-                place(design, element, Template.render(element.text() == null ? "" : element.text(), context), texts);
+            if (element.isLive() && visible.containsKey(element.id())) {
+                place(design, element,
+                    Template.render(element.text() == null ? "" : element.text(), visible.get(element.id())), texts);
             }
         }
 
@@ -92,7 +102,8 @@ public final class CanvasComposer {
             final int origin = row == 0 ? FIRST_ROW_ORIGIN : PADDING;
             final Cursor cursor = new Cursor(out, dialog.font(), origin);
             if (row == 0) {
-                visible(dialog.layers(), design, visible).forEach(cursor::glyph);
+                visible(dialog.layers(), visible).forEach(cursor::glyph);
+                pictures(dialog, visible).forEach(cursor::glyph);
                 if (interactions.overlay() != null) {
                     figures(dialog, null, visible, interactions).forEach(cursor::figure);
                 }
@@ -104,9 +115,9 @@ public final class CanvasComposer {
                 // 重なった領域は後に書いたものが勝つので、要素の重なり順と一致する
                 for (final Design.Element element : design.elements()) {
                     final List<Glyph> hits = dialog.hits().get(element.id());
-                    if (hits != null && visible.test(element)) {
-                        cursor.hit(hits, interactions.click().apply(element),
-                            hover(dialog, element, context, visible, interactions));
+                    if (hits != null && visible.containsKey(element.id())) {
+                        cursor.hit(hits, interactions.click().apply(element, visible.get(element.id())),
+                            hover(dialog, element, visible, interactions));
                     }
                 }
             }
@@ -119,21 +130,28 @@ public final class CanvasComposer {
     }
 
     private static <T> Stream<T> visible(
-        final List<CompiledDialog.Layer<T>> layers, final Design design, final Predicate<Design.Element> visible
+        final List<CompiledDialog.Layer<T>> layers, final Map<String, RenderContext> visible
     ) {
         return layers.stream()
-            .filter(l -> l.element() == null || design.element(l.element()).filter(visible).isPresent())
+            .filter(l -> l.element() == null || visible.containsKey(l.element()))
             .flatMap(l -> l.glyphs().stream());
+    }
+
+    private static Stream<Glyph> pictures(final CompiledDialog dialog, final Map<String, RenderContext> visible) {
+        return dialog.design().elements().stream()
+            .filter(e -> e.isPicture() && visible.containsKey(e.id()))
+            .flatMap(e -> dialog.pictures().get(e.id())
+                .getOrDefault(Template.plain(e.picture(), visible.get(e.id())), List.of()).stream());
     }
 
     /** ホバー表示を優先し、使えない相手や中身がない場合は通常のツールチップにする。 */
     private static HoverEvent<?> hover(
-        final CompiledDialog dialog, final Design.Element element, final RenderContext context,
-        final Predicate<Design.Element> visible, final Interactions interactions
+        final CompiledDialog dialog, final Design.Element element, final Map<String, RenderContext> visible,
+        final Interactions interactions
     ) {
         if (interactions.overlay() != null) {
             final TextComponent.Builder tiles = Component.text();
-            visible(dialog.hovers().getOrDefault(element.id(), List.of()), dialog.design(), visible)
+            visible(dialog.hovers().getOrDefault(element.id(), List.of()), visible)
                 .forEach(tile -> tiles.append(Component.text(String.valueOf(tile.character()),
                     imageStyle(dialog.font()).color(TextColor.color(tile.color())))));
             figures(dialog, element.id(), visible, interactions).forEach(tiles::append);
@@ -141,25 +159,29 @@ public final class CanvasComposer {
                 return interactions.overlay().apply(tiles.build());
             }
         }
-        return element.hasTooltip() ? HoverEvent.showText(Template.render(element.tooltip(), context)) : null;
+        return element.hasTooltip() ? HoverEvent.showText(Template.render(element.tooltip(), visible.get(element.id()))) : null;
     }
 
     /** @param hoverOf この要素にカーソルが乗っている間だけ出すもの。常に出すものなら null */
     private static Stream<Component> figures(
-        final CompiledDialog dialog, final String hoverOf, final Predicate<Design.Element> visible,
+        final CompiledDialog dialog, final String hoverOf, final Map<String, RenderContext> visible,
         final Interactions interactions
     ) {
         return dialog.design().elements().stream()
-            .filter(e -> dialog.figures().containsKey(e.id()) && Objects.equals(e.hoverOf(), hoverOf) && visible.test(e))
+            .filter(e -> dialog.figures().containsKey(e.id()) && Objects.equals(e.hoverOf(), hoverOf)
+                && visible.containsKey(e.id()))
             // 帽子を含めると四角形が 2 枚になり、同じ立体が二重に描かれる
-            .flatMap(e -> Stream.ofNullable(skin(dialog, e, interactions))
+            .flatMap(e -> Stream.ofNullable(skin(dialog, e, visible.get(e.id()), interactions))
                 .map(skin -> Component.object(skin.head().toBuilder().hat(false).build()).style(Style.style(TextColor.color(FigureSprite.HIDDEN))
                     .shadowColor(ShadowColor.shadowColor(dialog.figures().get(e.id()).shadow(skin.slim()))))));
     }
 
-    private static Skin skin(final CompiledDialog dialog, final Design.Element e, final Interactions interactions) {
+    private static Skin skin(
+        final CompiledDialog dialog, final Design.Element e, final RenderContext context,
+        final Interactions interactions
+    ) {
         if (e.skin() == null) {
-            return interactions.skin().apply(e);
+            return interactions.skin().apply(e, context);
         }
         final CompiledDialog.PackedSkin packed = dialog.skins().get(e.skin());
         return new Skin(ObjectContents.playerHead().texture(packed.texture()).build(), packed.slim());
