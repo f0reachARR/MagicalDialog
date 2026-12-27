@@ -15,7 +15,7 @@ export async function join(server, name) {
   client.on('resource_packs_info', (packet) => packs.push(...packet.texture_packs))
   client.on('modal_form_request', (packet) => {
     const { title, buttons } = JSON.parse(packet.data)
-    forms.push({ id: packet.form_id, title, texts: buttons.map((button) => button.text) })
+    forms.push({ id: packet.form_id, title, texts: buttons.map((button) => button.text), images: buttons.flatMap((button) => button.image?.data ?? []) })
   })
   const next = () => until('次の画面', () => {
     if (failure) throw failure
