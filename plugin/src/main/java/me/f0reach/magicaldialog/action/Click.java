@@ -2,15 +2,21 @@ package me.f0reach.magicaldialog.action;
 
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import me.f0reach.magicaldialog.api.DialogClick;
 import me.f0reach.magicaldialog.api.OpenResult;
 import me.f0reach.magicaldialog.dialog.DialogService;
 import me.f0reach.magicaldialog.dialog.Session;
 import org.bukkit.entity.Player;
 
-/** 他のプラグインの処理に渡す、1 回のクリック。 */
+/**
+ * 他のプラグインの処理に渡す、1 回のクリック。
+ *
+ * @param deferred 処理が後から終わるので、まだ描き直さない
+ */
 record Click(
-    DialogService service, Session session, Player player, String action, Map<String, String> inputs
+    DialogService service, Session session, Player player, String action, Map<String, String> inputs,
+    AtomicBoolean deferred
 ) implements DialogClick {
     @Override
     public String dialogId() {
@@ -20,6 +26,11 @@ record Click(
     @Override
     public Map<String, String> args() {
         return session.args();
+    }
+
+    @Override
+    public void defer() {
+        deferred.set(true);
     }
 
     @Override

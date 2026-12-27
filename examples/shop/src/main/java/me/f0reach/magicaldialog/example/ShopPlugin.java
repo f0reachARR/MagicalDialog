@@ -71,6 +71,8 @@ public final class ShopPlugin extends JavaPlugin {
     private void buyLater(final DialogClick click) {
         final UUID buyer = click.player().getUniqueId();
         final Gem gem = Gem.ALL.stream().filter(g -> g.id().equals(click.args().get("gem"))).findFirst().orElseThrow();
+        // Draw the dialog again when the purchase is done, not now
+        click.defer();
         if (!buying.add(buyer)) {
             return;
         }
