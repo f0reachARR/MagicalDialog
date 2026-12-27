@@ -94,7 +94,7 @@ export const en: typeof ja = {
   useSkinFile: 'Use a skin image',
   replaceSkin: 'Replace skin image',
   spin: 'Turn around',
-  figureHint: 'Drawn as large as fits, in steps of 4px for the position and 16px for the height. Always in front of images. Skins that depend on the player are shown here as a placeholder.',
+  figureHint: 'Drawn as large as fits, in a 5:8 shape. Always in front of images. Skins that depend on the player are shown here as a placeholder.',
   figurePlayerBedrock: 'Skins chosen by name are not shown on Bedrock Edition.',
   whenShown: 'When to show',
   onlyOnHover: 'Only while hovering',

@@ -39,6 +39,8 @@ public final class DialogLibrary {
     private final Logger logger;
     private volatile Snapshot snapshot;
     private volatile Snapshot previous;
+    /** 統合版向けに描いた立体のコマ */
+    private Map<String, byte[]> figureStrips = Map.of();
 
     /** @param bedrock 統合版用のパックも作るか */
     public DialogLibrary(
@@ -78,7 +80,7 @@ public final class DialogLibrary {
     public synchronized void reload() throws IOException {
         store.recover();
         final PackBuilder pack = new PackBuilder(hoverEffects);
-        final BedrockPackBuilder bedrockPack = new BedrockPackBuilder();
+        final BedrockPackBuilder bedrockPack = new BedrockPackBuilder(figureStrips);
         final Map<String, CompiledDialog> dialogs = new TreeMap<>();
         for (final String id : store.ids()) {
             try {
@@ -95,6 +97,7 @@ public final class DialogLibrary {
                 logger.log(Level.WARNING, Text.DIALOG_NOT_LOADED.of(id, e.getMessage()).toString());
             }
         }
+        figureStrips = bedrockPack.strips();
         final Snapshot next = snapshot(pack, bedrockPack, dialogs);
         if (!next.hash().equals(snapshot.hash())) {
             previous = snapshot;

@@ -65,8 +65,9 @@ export async function importSkin(file: File, element: string) {
   const bitmap = await createImageBitmap(file).catch(() => {
     throw new Error(t.notAnImage(file.name))
   })
-  if (!isSkinSize(bitmap)) throw new Error(t.notASkin(file.name))
   const url = await readDataUrl(file)
+  // 中身はそのままサーバーに渡すので、拡張子だけが PNG のものも断る
+  if (!isSkinSize(bitmap) || !url.includes(';base64,iVBORw0KGgo')) throw new Error(t.notASkin(file.name))
   const key = newId()
   update((d) => ({
     ...d,

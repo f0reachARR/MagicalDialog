@@ -3,11 +3,15 @@ import type { Design, DesignElement } from './types'
 export const TURN_TICKS = 48
 export const MAX_FIGURES = 32
 
-/** スキンの立体が占める枠。クライアントに送れる刻みに丸める。FigureSprite.java と揃える。 */
+/** スキンの立体が占める枠。縦横比 8:5 で要素の中央に置き、キャンバスの中に収める。FigureSprite.java と揃える。 */
 export function figureFrame(d: Design, e: DesignElement) {
-  const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
-  const steps = clamp(Math.min(Math.floor(e.h / 16), Math.floor(e.w / 10)), 1, 15)
-  const fromCenter = clamp(Math.round((e.x + e.w / 2 - d.width / 2) / 4), -128, 127)
-  const top = clamp(Math.round((e.y + (e.h - steps * 16) / 2) / 4), 0, 127)
-  return { x: d.width / 2 + fromCenter * 4 - steps * 5, y: top * 4, w: steps * 10, h: steps * 16 }
+  const steps = Math.max(1, Math.min(
+    Math.floor(Math.min(e.h, d.height) / 8), Math.floor(Math.min(e.w, d.width) / 5)))
+  const [w, h] = [steps * 5, steps * 8]
+  const inside = (v: number, max: number) => Math.min(max, Math.max(0, v))
+  return {
+    x: inside(e.x + Math.floor((e.w - w) / 2), d.width - w),
+    y: inside(e.y + Math.floor((e.h - h) / 2), d.height - h),
+    w, h,
+  }
 }

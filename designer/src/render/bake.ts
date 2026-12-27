@@ -1,8 +1,7 @@
 import { DEFAULT_FRAME_TICKS, groupLayers, isAnimated } from '../model/layers'
 import type { Design, Layer } from '../model/types'
-import { decoded, prepare } from './assets'
+import { prepare } from './assets'
 import { surface } from './draw'
-import { toSkin } from './skins'
 
 /** 描画が残っている範囲を GUI ピクセル単位で求める。空なら null。 */
 function bounds(canvas: HTMLCanvasElement, scale: number) {
@@ -72,11 +71,11 @@ export async function bake(d: Design): Promise<{ design: Design; baked: Record<s
   const elements = d.elements.map(({ skin: _, ...e }) => {
     if (e.type !== 'figure' || !e.src) return e
     let key = skins.get(e.src)
-    const skin = toSkin(decoded.get(d.images[e.src]))
-    if (!key && skin) {
+    if (!key && d.images[e.src]) {
       key = `s${skins.size}`
       skins.set(e.src, key)
-      baked[key] = skin.canvas.toDataURL('image/png')
+      // 描き直すと透明な画素の色が失われるので、選んだファイルのまま渡す
+      baked[key] = d.images[e.src]
     }
     return { ...e, skin: key }
   })

@@ -12,6 +12,8 @@
 #include <magicaldialog:hover.glsl>
 #include <magicaldialog:animation.glsl>
 #include <magicaldialog:figure.glsl>
+#include <magicaldialog:figure_table.glsl>
+#include <magicaldialog:figure_place.glsl>
 
 uniform sampler2D Sampler0;
 
@@ -51,9 +53,12 @@ void main() {
         vertexColor = vec4(1.0);
     }
 
-    int figure = magicaldialog_figure_vertex(Color, UV0, ProjMat, Sampler0, hoverPosition, magicaldialogFigure);
+    magicaldialogFigure = vec3(0.0);
+#ifdef IS_GUI
+    int figure = magicaldialog_figure_vertex(Color, UV0, Position.xy, ProjMat, Sampler0, hoverPosition, magicaldialogFigure);
     if (figure != 0) {
         gl_Position = figure == 1 ? ProjMat * ModelViewMat * vec4(hoverPosition, Position.z, 1.0) : vec4(0.0);
         vertexColor = vec4(1.0);
     }
+#endif
 }

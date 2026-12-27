@@ -2,7 +2,7 @@ package me.f0reach.magicaldialog.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -28,6 +28,7 @@ import me.f0reach.magicaldialog.core.design.ElementType;
 import me.f0reach.magicaldialog.core.design.InvalidDesignException;
 import me.f0reach.magicaldialog.core.figure.FigureRenderer;
 import me.f0reach.magicaldialog.core.figure.FigureSprite;
+import me.f0reach.magicaldialog.core.figure.FigureTable;
 import me.f0reach.magicaldialog.core.figure.SkinImage;
 import me.f0reach.magicaldialog.core.pack.CompiledDialog;
 import me.f0reach.magicaldialog.core.pack.PackBuilder;
@@ -84,35 +85,58 @@ final class FigureTest {
         if (slim) {
             image.setRGB(54, 20, 2, 12, new int[24], 0, 2);
         }
+        return png(image);
+    }
+
+    private static byte[] png(final BufferedImage image) throws Exception {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(image, "png", out);
         return out.toByteArray();
     }
 
-    /** figure.glsl の読み方で取り出す。 */
+    /** 表の値から figure_place.glsl と同じ計算で枠を求め、要素の枠と比べる。 */
     @Test
-    void placesTheFigureInsideTheElement() {
-        final Design.Element e = figure("f", 41, 40, 88, 114, "card", null, null, true);
-        final Design design = design(e);
-        final int bits = FigureSprite.shadow(design, e, true);
-        assertEquals(7, bits >>> 29, "目印と回転と細腕");
-        final int h = ((bits >>> 25 & 15) + 1) * 16;
-        final int x = 200 + (bits >>> 17 & 255) * 4 - 512 - h * 5 / 16;
-        final int y = (bits >>> 10 & 127) * 4;
-        assertEquals(new FigureSprite.Frame(x, y, h * 5 / 8, h), FigureSprite.frame(design, e));
-        assertEquals(112, h);
-        assertTrue(Math.abs(x + 35 - 85) <= 2 && Math.abs(y - 41) <= 2);
-        assertEquals(188 + 10, bits & 1023);
+    void placesTheFigureInsideTheElement() throws Exception {
+        final FigureTable table = new FigureTable();
+        final Design.Element still = figure("a", 41, 41, 71, 114, null, null, null, false);
+        final Design.Element hover = figure("b", 41, 41, 71, 114, "card", null, null, true);
+        final Design design = design(still, hover);
+        assertEquals(new FigureSprite.Frame(41, 42, 70, 112), FigureSprite.frame(design, still));
+        final FigureSprite first = table.add(design, still);
+        final FigureSprite second = table.add(design, hover);
+        assertEquals(0x9D6BA000, first.shadow(false));
+        assertEquals(0x9D6BA000 | 3 << 11 | 1, second.shadow(true));
+        assertTrue(table.glsl().contains("vec4(76.0, 42.0, 112.0, -1.0)"), table.glsl());
+        assertTrue(table.glsl().contains("vec4(-124.0, 42.0, 112.0, 198.0)"), table.glsl());
+        assertEquals(first, table.add(design, still), "同じ場所は使い回す");
     }
 
     @Test
-    void neverLooksLikeAnOpaqueShadow() {
-        for (int h = 1; h <= 2048; h *= 2) {
-            final Design.Element e = figure("f", 399, 0, 2048, h, null, null, null, true);
-            final int alpha = FigureSprite.shadow(design(e), e, true) >>> 24;
-            assertNotEquals(255, alpha);
-            assertEquals(1, alpha >>> 7);
+    void keepsTheFigureInsideTheCanvas() {
+        final Design.Element above = figure("a", -90, -100, 100, 160, null, null, null, false);
+        assertEquals(new FigureSprite.Frame(0, 0, 100, 160), FigureSprite.frame(design(above), above));
+        final Design.Element huge = figure("a", 399, 0, 2048, 2048, null, null, null, false);
+        assertEquals(new FigureSprite.Frame(285, 4, 115, 184), FigureSprite.frame(design(huge), huge));
+    }
+
+    @Test
+    void convertsOldSkinsLikeTheClient() throws Exception {
+        final BufferedImage old = new BufferedImage(64, 32, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 64; x++) {
+                old.setRGB(x, y, 0xFF000000 | x << 8 | y);
+            }
         }
+        final SkinImage opaque = SkinImage.decode("s", png(old));
+        assertFalse(opaque.slim());
+        assertEquals(0, opaque.image().getRGB(40, 8) >>> 24, "帽子はない扱い");
+        // 左腕の正面の左端は、右腕の正面の右端
+        assertEquals(old.getRGB(47, 25), opaque.image().getRGB(36, 57));
+        old.setRGB(60, 20, 0x00123456);
+        final SkinImage hat = SkinImage.decode("s", png(old));
+        assertEquals(old.getRGB(40, 8), hat.image().getRGB(40, 8));
+        assertEquals(0x00123456, hat.image().getRGB(60, 20), "透明な画素の色も残す");
+        assertFalse(hat.slim());
     }
 
     @Test
@@ -138,9 +162,9 @@ final class FigureTest {
             }, e -> e.isViewer() ? new CanvasComposer.Skin(ObjectContents.playerHead("Steve"), false) : null));
         final List<ObjectComponent> shown = heads(canvas);
         assertEquals(1, shown.size());
-        assertEquals(0, shown.getFirst().shadowColor().value() >>> 29 & 3);
+        assertEquals(0, shown.getFirst().shadowColor().value() >>> 11 & 3);
         final ObjectComponent hovered = heads(overlay[0]).getFirst();
-        assertEquals(3, hovered.shadowColor().value() >>> 29 & 3, "回転と細腕");
+        assertEquals(3, hovered.shadowColor().value() >>> 11 & 3, "回転と細腕");
         assertEquals("magicaldialog:skin/test/s0",
             ((PlayerHeadObjectContents) hovered.contents()).texture().asString());
         // 帽子を含めると、同じ立体が二重に描かれる
@@ -196,6 +220,9 @@ final class FigureTest {
         final byte[] skin = skin(64, false);
         final BedrockPackBuilder builder = new BedrockPackBuilder();
         builder.add(design, key -> skin);
+        final BedrockPackBuilder again = new BedrockPackBuilder(builder.strips());
+        again.add(design, key -> skin);
+        assertSame(builder.strips().values().iterator().next(), again.strips().values().iterator().next());
         final Map<String, byte[]> files = new HashMap<>();
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(builder.build().zip()))) {
             for (ZipEntry e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) {
@@ -209,6 +236,6 @@ final class FigureTest {
             .filter(e -> e.getKey().startsWith("textures/magicaldialog/")).map(Map.Entry::getValue).toList();
         assertEquals(1, textures.size());
         final BufferedImage strip = ImageIO.read(new ByteArrayInputStream(textures.getFirst()));
-        assertEquals(List.of((70 * 2 + 2) * 24, 112 * 2), List.of(strip.getWidth(), strip.getHeight()));
+        assertEquals(List.of((75 * 2 + 2) * 24, 120 * 2), List.of(strip.getWidth(), strip.getHeight()));
     }
 }
