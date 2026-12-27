@@ -25,21 +25,24 @@ PADDING, ROW = 4, 9
 VISIBLE_ALPHA = 26  # the game does not draw pixels below this
 MAX_FRAMES, MAX_FRAME_TICKS, MAX_STRIP_HEIGHT, MAX_LAYER_PIXELS = 64, 20, 32767, 2 * 4096 * 2048
 MAX_FIGURES = 32
+MAX_CELLS, MAX_LAYERS, MAX_PICTURE = 64, 256, 256
 GLYPH_WIDTHS = {}  # ASCII advance in GUI pixels; everything else is 6 unless full width
 for chars, width in [("!',.:;i|", 2), ("`l", 3), ('"()*I[]t{} ', 4), ("<>fk", 5), ("@~", 7)]:
     GLYPH_WIDTHS.update(dict.fromkeys(chars, width))
 
 TOP = {"format", "id", "title", "width", "height", "scale", "closeOnEscape", "elements", "inputs", "buttons",
-       "buttonColumns", "layers", "images", "fonts"}
+       "buttonColumns", "layers", "lists", "images", "fonts"}
 ELEMENT = {"id", "type", "name", "x", "y", "w", "h", "locked", "opacity", "text", "color", "align", "shadow", "src",
            "fit", "pixelated", "frames", "frameTicks", "action", "tooltip", "when", "hoverOf", "player", "spin",
-           "skin"}
+           "skin", "list", "set", "picture"}
+LIST = {"key", "columns", "rows", "dx", "dy"}
 ACTIONS = {"none": False, "command": True, "console": True, "open": True, "close": False, "url": True, "copy": True,
-           "event": True}
+           "event": True, "next": True, "previous": True}
 INPUT = {"type": "text", "label": "", "width": 200, "initial": "", "maxLength": 32, "lines": 1, "min": 0, "max": 10,
          "step": 1, "options": []}
 SAMPLES = {"player": "Player_Name_1234", "uuid": "00000000-0000-0000-0000-000000000000", "world": "world",
            "online": "24", "max": "100", "level": "30", "health": "20", "ping": "48", "x": "-128", "y": "64", "z": "512"}
+LIST_SAMPLES = {"page": "1", "pages": "3", "count": "30"}  # a list on the first of three pages
 TOKEN = re.compile(r"\{([a-zA-Z_]+(?::[^{}]+)?)\}")
 
 
@@ -79,6 +82,38 @@ def check_action(action, where):
         require(all(isinstance(v, str) or type(v) is int for v in args.values()), f"{where}: args must be text")
         checked["args"] = {k: str(v) for k, v in args.items()}
     return checked
+
+
+def check_lists(d):
+    lists = {}
+    for index, source in enumerate(d["lists"]):
+        known(source, LIST, f"list {index}")
+        where = f"list {source.get('key', index)}"
+        require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", str(source.get("key", ""))), f"{where}: bad key")
+        require(source["key"] not in lists, f"{where}: the key is used twice")
+        columns, rows, dx, dy = (integer(source.get(k), f"{where} {k}") for k in ("columns", "rows", "dx", "dy"))
+        require(columns >= 1 and rows >= 1 and columns * rows <= MAX_CELLS, f"{where}: use 1 to {MAX_CELLS} cells")
+        require(0 <= dx <= 1024 and 0 <= dy <= 1024 and (columns == 1 or dx) and (rows == 1 or dy),
+                f"{where}: dx and dy must be the distance between two cells")
+        lists[source["key"]] = source
+    return lists
+
+
+def cells(d, e):
+    """Offsets of every place where an element is drawn. The same for all elements of a list."""
+    for source in d["lists"]:
+        if source["key"] == e.get("list"):
+            return [(column * source["dx"], row * source["dy"])
+                    for row in range(source["rows"]) for column in range(source["columns"])]
+    return [(0, 0)]
+
+
+def expand(d):
+    """The design with every cell of its lists written out, as the player sees it when all cells are filled."""
+    return {**d, "elements": [{**e, "art": e["id"], "id": f"{e['id']}~{i}" if e.get("list") else e["id"],
+                               "x": e["x"] + dx, "y": e["y"] + dy,
+                               **({"hoverOf": f"{e['hoverOf']}~{i}"} if e.get("list") and "hoverOf" in e else {})}
+                              for e in d["elements"] for i, (dx, dy) in enumerate(cells(d, e))]}
 
 
 def load_image(e, design, folder, where):
@@ -145,7 +180,7 @@ def load(path):
         raise Problem(f"{path}: {error}") from None
     known(d, TOP, "design")
     d = {"format": 1, "title": d.get("id"), "scale": 4, "closeOnEscape": True, "elements": [], "inputs": [],
-         "buttons": [], "buttonColumns": 2, **d}
+         "buttons": [], "buttonColumns": 2, "lists": [], **d}
     require(d["format"] == 1, "format must be 1")
     require(re.fullmatch(r"[a-z0-9_-]{1,64}", str(d.get("id", ""))), "id: use 1-64 of a-z, 0-9, _ and -")
     width, height, scale = (integer(d.get(k), k) for k in ("width", "height", "scale"))
@@ -155,13 +190,15 @@ def load(path):
     require(1 <= scale <= 4, "scale must be 1 to 4")
     require(len(d["elements"]) <= 512, "at most 512 elements are allowed")
 
+    lists = check_lists(d)
     warnings, art, images, elements, ids = [], {}, {}, [], set()
     for index, source in enumerate(d["elements"]):
         where = f"element {source.get('id', index) if isinstance(source, dict) else index}"
         kind = source.get("type") if isinstance(source, dict) else None
         require(kind != "box", f"{where}: 'box' is drawn by the web designer. Draw it as a PNG and use type 'image'")
         known(source, ELEMENT, where)
-        require(kind in ("image", "live", "figure", "hotspot"), f"{where}: type must be image, live, figure or hotspot")
+        require(kind in ("image", "live", "figure", "picture", "hotspot"),
+                f"{where}: type must be image, live, figure, picture or hotspot")
         e = {"name": source.get("id"), **source}
         require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", str(e.get("id", ""))), f"{where}: bad id")
         require(e["id"] not in ids, f"{where}: the id is used twice")
@@ -201,6 +238,13 @@ def load(path):
             data = art[e["id"], "skin"] = load_figure(e, d, path.parent, where)
             if data:
                 images[e["src"]] = "data:image/png;base64," + base64.b64encode(data).decode()
+        if kind == "picture":
+            require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", str(e.get("set", ""))),
+                    f"{where}: a picture needs set, the name of the images that a plugin registers")
+            require(str(e.get("picture", "")).strip(), f"{where}: a picture needs picture, such as {{item:id}}")
+            require(e["w"] <= MAX_PICTURE and e["h"] <= MAX_PICTURE, f"{where}: at most {MAX_PICTURE}x{MAX_PICTURE}")
+            require("hoverOf" not in e, f"{where}: only images and figures can be shown on hover")
+        require("list" not in e or e["list"] in lists, f"{where}: there is no list named {e.get('list')}")
         if kind == "live":
             require(str(e.get("text", "")).strip(), f"{where}: a live text needs text")
             row = round((e["y"] - PADDING) / ROW) * ROW + PADDING
@@ -214,11 +258,18 @@ def load(path):
             require("§" not in str(e.get(key, "")), f"{where}: § codes do not work. Use MiniMessage tags")
         if "action" in e:
             e["action"] = check_action(e["action"], where)
+            require(e["action"]["type"] not in ("next", "previous") or e["action"]["value"] in lists,
+                    f"{where}: there is no list named {e['action']['value']}")
         if "when" in e:
             known(e["when"], {"type", "left", "right"}, f"{where} when")
             require(e["when"].get("type") in ("permission", "equals", "notEquals"), f"{where}: bad condition type")
             e["when"] = {"left": "", "right": "", **e["when"]}
-        if e["x"] < 0 or e["y"] < 0 or e["x"] + e["w"] > width or e["y"] + e["h"] > height:
+        dx, dy = cells(d, e)[-1]
+        outside = e["x"] < 0 or e["y"] < 0 or e["x"] + e["w"] + dx > width or e["y"] + e["h"] + dy > height
+        require(not outside or kind != "picture" and not (e.get("list") and kind == "image"),
+                f"{where}: part of it is outside the canvas")
+        require(kind != "live" or dy % ROW == 0, f"{where}: dy of a list with live text must be a multiple of {ROW}")
+        if outside:
             warnings.append(f"{where}: part of it is outside the canvas and will be "
                             + ("moved inside" if kind == "figure" else "cut off"))
         elements.append(e)
@@ -230,8 +281,10 @@ def load(path):
             require(target and target["type"] != "live" and "hoverOf" not in target,
                     f"element {e['id']}: hoverOf must name an image, figure or hotspot that is always shown")
             require("action" not in e and "tooltip" not in e, f"element {e['id']}: a hover image cannot be clicked")
+            require(target.get("list") == e.get("list"), f"element {e['id']}: hoverOf must name an element of the same list")
 
-    require(sum(e["type"] == "figure" for e in elements) <= MAX_FIGURES, f"at most {MAX_FIGURES} figures are allowed")
+    require(sum(len(cells(d, e)) for e in elements) <= 512, "at most 512 elements are allowed, counting every cell of a list")
+    require(sum(len(cells(d, e)) for e in elements if e["type"] == "figure") <= MAX_FIGURES, f"at most {MAX_FIGURES} figures are allowed")
     require(len(d["inputs"]) <= 64 and len(d["buttons"]) <= 64, "at most 64 inputs and 64 buttons are allowed")
     inputs, keys = [], set()
     for index, source in enumerate(d["inputs"]):
@@ -260,15 +313,16 @@ def load(path):
     if inputs or buttons:
         warnings.append("inputs and buttons hide all artwork on Bedrock Edition")
     texts = [(f"element {e['id']}", v) for e in elements
-             for v in (e.get("text"), e.get("tooltip"), e.get("player"), e.get("action", {}).get("value"), *e.get("when", {}).values())]
+             for v in (e.get("text"), e.get("tooltip"), e.get("player"), e.get("picture"), e.get("action", {}).get("value"), *e.get("when", {}).values())]
     texts += [(f"button {i}", v) for i, b in enumerate(buttons) for v in (b["label"], b["tooltip"], b["action"]["value"])]
     actions = [x["action"] for x in elements + buttons if "action" in x]
     texts += [("args of an action", v) for a in actions for v in a.get("args", {}).values()]
     for where, text in texts:
         for name in TOKEN.findall(text or ""):
-            if name not in SAMPLES and not name.startswith(("arg:", "input:")):
+            if name not in SAMPLES and not name.startswith(("arg:", "input:", "item:", "page:", "pages:", "count:")):
                 warnings.append(f"{where}: {{{name}}} is not a known value and will be shown as it is")
-    always = paste(d, art, [e for e in elements if e["type"] == "image" and "when" not in e and "hoverOf" not in e])
+    always = paste(d, art, [e for e in elements if e["type"] == "image" and "when" not in e and "hoverOf" not in e
+                            and "list" not in e])
     right, bottom = always.width - 1, always.height - 1
     if min(always.getpixel(p)[3] for p in ((0, 0), (right, 0), (0, bottom), (right, bottom))) < 255:
         warnings.append("the background is not opaque in all corners, so a white outline appears after a click")
@@ -291,9 +345,27 @@ def paste(d, art, elements, frame=0):
     canvas = Image.new("RGBA", (d["width"] * scale, d["height"] * scale))
     for e in elements:
         layer = Image.new("RGBA", canvas.size)
-        layer.paste(art[e["id"], frame % e.get("frames", 1)], (e["x"] * scale, e["y"] * scale))
+        layer.paste(art[e.get("art", e["id"]), frame % e.get("frames", 1)], (e["x"] * scale, e["y"] * scale))
         canvas = Image.alpha_composite(canvas, layer)
     return canvas
+
+
+def draw_pictures(canvas, d, elements, viewer, folder):
+    """Draw sample files in place of the images that a plugin registers."""
+    scale, warnings = d["scale"], []
+    for e in elements:
+        box = (e["x"] * scale, e["y"] * scale, (e["x"] + e["w"]) * scale - 1, (e["y"] + e["h"]) * scale - 1)
+        file = folder and folder / f"{viewer.fill(e['picture'])}.png"
+        if not file or not file.is_file():
+            ImageDraw.Draw(canvas).rectangle(box, "#ff2bd680", "#ff2bd6")
+            warnings.append(f"element {e['art']}: no sample image, so a pink box is drawn. Use --pictures and --set")
+            continue
+        image = Image.open(file).convert("RGBA")
+        ratio = min(e["w"] * scale / image.width, e["h"] * scale / image.height)
+        size = (max(1, round(image.width * ratio)), max(1, round(image.height * ratio)))
+        image = image.resize(size, Image.Resampling.NEAREST if ratio >= 1 else Image.Resampling.BOX)
+        canvas.alpha_composite(image, (box[0] + (e["w"] * scale - size[0]) // 2, box[1] + (e["h"] * scale - size[1]) // 2))
+    return list(dict.fromkeys(warnings))
 
 
 def with_figures(canvas, d, art, elements):
@@ -302,7 +374,7 @@ def with_figures(canvas, d, art, elements):
         if e["type"] == "figure":
             x, y, w, h = figure_frame(d, e)
             layer = Image.new("RGBA", canvas.size)
-            layer.paste(draw_figure(art[e["id"], "skin"], (w * d["scale"], h * d["scale"])), (x * d["scale"], y * d["scale"]))
+            layer.paste(draw_figure(art[e.get("art", e["id"]), "skin"], (w * d["scale"], h * d["scale"])), (x * d["scale"], y * d["scale"]))
             canvas = Image.alpha_composite(canvas, layer)
     return canvas
 
@@ -328,7 +400,7 @@ def make_layers(d, art):
             if e["type"] != "image" or e.get("hoverOf") != hover:
                 continue
             alone = lambda image: "when" in image or image.get("frames", 1) > 1
-            if alone(e) or not groups or alone(groups[-1][0]):
+            if alone(e) or not groups or alone(groups[-1][0]) or groups[-1][0].get("list") != e.get("list"):
                 groups.append([e])
             else:
                 groups[-1].append(e)
@@ -349,14 +421,17 @@ def make_layers(d, art):
                 part = (paste(d, art, members, i) if i else canvas).crop((x * scale, y * scale, (x + w) * scale, (y + h) * scale))
                 baked[key].paste(part, (0, i * h * scale))
             layer = {"key": key, "x": x, "y": y, "w": w, "h": h}
-            if "when" in members[0]:
+            # A layer in a list belongs to its cell, so it has to name an element of the list
+            if "when" in members[0] or "list" in members[0]:
                 layer["element"] = members[0]["id"]
             if hover:
                 layer["hover"] = hover
             if frames > 1:
                 layer.update(frames=frames, frameTicks=members[0].get("frameTicks", 2))
             d["layers"].append(layer)
-    require(len(baked) <= 256, "too many layers: conditions and hover images may use at most 256")
+    by_id = {e["id"]: e for e in d["elements"]}
+    count = sum(len(cells(d, by_id.get(layer.get("element"), {}))) for layer in d["layers"])
+    require(count <= MAX_LAYERS, f"too many layers: conditions, lists and hover images may use at most {MAX_LAYERS}")
     return baked
 
 
@@ -403,7 +478,8 @@ class Viewer:
 
     def fill(self, text):
         # An argument or input that was not given is empty in the game too
-        return TOKEN.sub(lambda m: self.values.get(m[1], "" if ":" in m[1] else m[0]), text)
+        return TOKEN.sub(lambda m: self.values.get(
+            m[1], LIST_SAMPLES.get(m[1].split(":")[0], "") if ":" in m[1] else m[0]), text)
 
     def sees(self, e):
         when = e.get("when")
@@ -441,15 +517,17 @@ def draw_live(canvas, d, viewer, font_path):
     return warnings
 
 
-def preview(d, art, out, viewer, font_path):
+def preview(d, art, out, viewer, font_path, pictures=None):
+    d = expand(d)
     out.mkdir(parents=True, exist_ok=True)
     scale = d["scale"]
     visible = [e for e in d["elements"] if viewer.sees(e)]
     shown = lambda hover, kind="image": [e for e in visible if e["type"] == kind and e.get("hoverOf") == hover]
     base = Image.new("RGBA", (d["width"] * scale, d["height"] * scale), "#5a6b52")  # stands for the world behind
     base = Image.alpha_composite(base, paste(d, art, shown(None)))
+    missing = draw_pictures(base, d, shown(None, "picture"), viewer, pictures)
     base = with_figures(base, d, art, shown(None, "figure"))
-    warnings = draw_live(base, d, viewer, font_path)
+    warnings = missing + draw_live(base, d, viewer, font_path)
     if not font_path and any(ord(c) >= 0x2E80 for e in visible if e["type"] == "live" for c in e["text"]):
         warnings.append("live text is drawn as boxes here because the default font lacks its characters. Use --font")
     files = {"normal": base}
@@ -457,7 +535,8 @@ def preview(d, art, out, viewer, font_path):
     areas = Image.new("RGBA", base.size)
     draw = ImageDraw.Draw(areas)
     label = ImageFont.load_default(6 * scale)
-    hovers = [t for t in triggers(d) if any(e["id"] == t for e in visible)]
+    # The cells of a list look alike, so one of them is enough
+    hovers = [t for t in triggers(d) if any(e["id"] == t for e in visible) and t.split("~")[1:] in ([], ["0"])]
     for e in visible:
         action = e.get("action", {}).get("type", "none")
         if "hoverOf" in e or (action == "none" and not e.get("tooltip") and e["id"] not in hovers):
@@ -532,6 +611,7 @@ def main():
                    help="sample value, for example player=Alex or arg:tab=shop")
     p.add_argument("--permission", action="append", default=[], help="permission the sample player has")
     p.add_argument("--font", help="font file for live text; needed to preview scripts such as Japanese")
+    p.add_argument("--pictures", type=Path, help="folder with sample PNG files for the picture elements")
     b = commands.add_parser("build", help="write the folder that goes into plugins/MagicalDialog/dialogs")
     b.add_argument("--force", action="store_true", help="replace an existing folder")
     for command in (p, b):
@@ -543,7 +623,7 @@ def main():
         if args.command == "preview":
             require(all("=" in s for s in args.set), "--set needs NAME=VALUE")
             viewer = Viewer(dict(s.split("=", 1) for s in args.set), args.permission)
-            warnings += preview(d, art, args.out, viewer, args.font)
+            warnings += preview(d, art, args.out, viewer, args.font, args.pictures)
         else:
             build(d, art, args.out, args.force)
     except Problem as problem:

@@ -128,6 +128,42 @@ class SkillTest(unittest.TestCase):
         _, art, _ = dialog.load(self.design({"id": "a", "type": "image", "src": "a.png", "x": 0, "y": 0, "w": 40, "h": 20}))
         self.assertEqual((160, 80), art["a", 0].size)
 
+    def test_一覧の枠と_登録される画像を置ける(self):
+        cell = {"list": "item", "x": 4, "y": 4, "w": 20, "h": 10}
+        grid = {"key": "item", "columns": 2, "rows": 2, "dx": 40, "dy": 45}
+        elements = [
+            {"id": "bg", "type": "image", "src": "a.png", "x": 0, "y": 0},
+            {**cell, "id": "card", "type": "image", "src": "a.png", "action": {"type": "event", "value": "buy"}},
+            {**cell, "id": "glow", "type": "image", "src": "a.png", "hoverOf": "card"},
+            {**cell, "id": "icon", "type": "picture", "set": "icons", "picture": "{item:id}"},
+            {**cell, "id": "name", "type": "live", "text": "{item:name}"},
+            {"id": "next", "type": "hotspot", "x": 80, "y": 80, "w": 16, "h": 16, "action": {"type": "next", "value": "item"}},
+        ]
+        path = self.design(*elements, lists=[grid])
+        built = self.run_script("build", path, "--out", self.dir / "out")
+        self.assertEqual(0, built.returncode, built.stderr)
+        design = json.loads((self.dir / "out/d/design.json").read_text())
+        # 枠の画像は、どの要素の枠かが分かるように分ける
+        self.assertEqual([(None, None), ("card", None), ("glow", "card")],
+                         [(l.get("element"), l.get("hover")) for l in design["layers"]])
+        self.assertEqual([grid], design["lists"])
+
+        Image.new("RGBA", (10, 10), "blue").save(self.dir / "sword.png")
+        shown = self.run_script("preview", path, "--out", self.dir / "p", "--pictures", self.dir, "--set", "item:id=sword")
+        self.assertEqual(0, shown.returncode, shown.stderr)
+        image = Image.open(self.dir / "p/normal.png")
+        self.assertEqual([(255, 0, 0), (0, 0, 255)], [image.getpixel(p) for p in ((45 * 4, 50 * 4), (54 * 4, 54 * 4))])
+        self.assertIn("pink box", self.run_script("preview", path, "--out", self.dir / "p").stdout)
+
+        wrong = lambda **change: [{**e, **change} if e["id"] == "card" else e for e in elements]
+        self.assertProblem("no list named x", *wrong(list="x"), lists=[grid])
+        self.assertProblem("no list named x", *wrong(action={"type": "next", "value": "x"}), lists=[grid])
+        self.assertProblem("same list", *elements[:2], {**elements[2], "hoverOf": "bg"}, lists=[grid])
+        self.assertProblem("outside", *elements, lists=[{**grid, "dx": 90}])
+        self.assertProblem("multiple of 9", *elements, lists=[{**grid, "dy": 40}])
+        self.assertProblem("distance", *elements, lists=[{**grid, "dx": 0}])
+        self.assertProblem("needs set", {k: v for k, v in elements[3].items() if k not in ("set", "list")})
+
     def test_折り返し(self):
         self.assertEqual((["ab cd", "ef"], False), dialog.wrap("ab cd ef", 30, 3))
         self.assertEqual((["あい", "う"], False), dialog.wrap("あいう", 20, 2))
@@ -176,7 +212,7 @@ class SkillTest(unittest.TestCase):
 
     def test_上限がサーバーと一致する(self):
         source = (ROOT / "core/src/main/java/me/f0reach/magicaldialog/core/design/DesignValidator.java").read_text()
-        for name in ("MAX_FRAMES", "MAX_FRAME_TICKS", "MAX_STRIP_HEIGHT", "MAX_LAYER_PIXELS"):
+        for name in ("MAX_FRAMES", "MAX_FRAME_TICKS", "MAX_STRIP_HEIGHT", "MAX_LAYER_PIXELS", "MAX_CELLS", "MAX_PICTURE"):
             value = re.search(rf"{name} = ([^;]+);", source)[1].replace("L", "")
             self.assertEqual(eval(value), getattr(dialog, name), name)
 
