@@ -108,7 +108,7 @@ If no dialog uses hover effects or 3D skins, the shader is not included.
 
 - Hover effects work on 26.2, 26.3, 26.4 and 26.4.1 clients. Other versions show the element's tooltip instead.
 - Images can only be animated in hover elements. They loop and may start at any frame. On Bedrock Edition they look softer when there are many frames.
-- 3D skins are for player skins only, not for other models. Java clients of other versions do not show them. On Bedrock Edition, they turn frame by frame. Skins of players are downloaded from the built-in web server when the dialog opens, and players with a default skin are not shown. If the server does not know the skin of an offline player, the arms are drawn wide.
+- 3D skins are for player skins only, not for other models. Java clients of other versions do not show them. On Bedrock Edition, they turn frame by frame. Skins of players are downloaded from the built-in web server when the dialog opens, and players with a default skin are not shown. The dialog opens without a skin that takes more than 3 seconds to prepare, and shows it the next time. If the server does not know the skin of an offline player, the arms are drawn wide.
 - Hover elements cannot contain live text. They are also misplaced while a dialog is scrolled.
 - With advanced tooltips (F3+H) on, an item ID appears next to the cursor while hovering.
 - Images cannot be placed on top of live text.
