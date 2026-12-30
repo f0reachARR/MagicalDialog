@@ -1,5 +1,7 @@
 # Built-in HTTP server for the designer and the resource pack
 web:
+  # If false, no port is opened. The designer is then off, and the pack has to reach players in another way (see below).
+  enabled: true
   bind: 0.0.0.0
   port: 8123
   # URL that players and browsers use, for example https://dialog.example.com
@@ -8,7 +10,15 @@ web:
   # How long links from /magicaldialog editor stay valid
   token-hours: 12
 
+# If players cannot reach the built-in HTTP server, set "url" or set "send" to false.
+# The pack is then written to plugins/MagicalDialog/export/MagicalDialog.zip each time it changes.
 pack:
+  # URL where you uploaded the exported pack. {hash} is replaced with its SHA-1.
+  # Upload the new file each time the pack changes. Players cannot open dialogs while the files differ.
+  url: ""
+  # If false, the plugin sends no pack. Use this if you merge the exported pack into your server's own resource pack.
+  # The plugin cannot tell whether players have the pack.
+  send: true
   # Send the pack when a player joins. If false, it is sent when a dialog is first opened.
   send-on-join: true
   # If true, players who decline the pack are disconnected.

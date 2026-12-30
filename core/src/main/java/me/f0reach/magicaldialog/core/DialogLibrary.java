@@ -52,6 +52,7 @@ public final class DialogLibrary {
     /** 他のプラグインが渡したダイアログ。同じ ID で保存されたものがあれば、そちらを使う。 */
     private volatile Map<String, Provided> provided = Map.of();
     private volatile PictureSets pictures = PictureSets.EMPTY;
+    private volatile Runnable reloaded = () -> { };
     /** 統合版向けに描いた立体のコマ */
     private Map<String, byte[]> figureStrips = Map.of();
 
@@ -70,6 +71,11 @@ public final class DialogLibrary {
 
     public Snapshot snapshot() {
         return snapshot;
+    }
+
+    /** @param listener 読み込みや保存で {@link #snapshot()} が変わった後に呼ばれる */
+    public void onReload(final Runnable listener) {
+        reloaded = listener;
     }
 
     /** 送信からダウンロードまでの間に更新されても失敗しないよう、1 つ前の版も返す。無ければ null。 */
@@ -164,6 +170,7 @@ public final class DialogLibrary {
             previous = snapshot;
         }
         snapshot = next;
+        reloaded.run();
     }
 
     private static byte[] image(final Provided dialog, final String key) throws IOException {

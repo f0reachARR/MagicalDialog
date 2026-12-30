@@ -21,6 +21,7 @@ import me.f0reach.magicaldialog.core.DialogLibrary;
 import me.f0reach.magicaldialog.core.message.Text;
 import me.f0reach.magicaldialog.dialog.DialogService;
 import me.f0reach.magicaldialog.integration.LibraryLoader;
+import me.f0reach.magicaldialog.pack.PackExporter;
 import me.f0reach.magicaldialog.web.PublicAddress;
 import me.f0reach.magicaldialog.web.TokenStore;
 import net.kyori.adventure.text.Component;
@@ -42,10 +43,12 @@ public final class DialogCommand {
     private final DialogService service;
     private final PublicAddress address;
     private final TokenStore tokens;
+    private final PackExporter exporter;
 
+    /** @param tokens デザイナーを動かさないときは null */
     public DialogCommand(
         final Plugin plugin, final DialogLibrary library, final LibraryLoader loader, final DialogService service,
-        final PublicAddress address, final TokenStore tokens
+        final PublicAddress address, final TokenStore tokens, final PackExporter exporter
     ) {
         this.plugin = plugin;
         this.library = library;
@@ -53,6 +56,7 @@ public final class DialogCommand {
         this.service = service;
         this.address = address;
         this.tokens = tokens;
+        this.exporter = exporter;
     }
 
     public LiteralCommandNode<CommandSourceStack> node() {
@@ -82,6 +86,9 @@ public final class DialogCommand {
             .then(Commands.literal("reload")
                 .requires(s -> s.getSender().hasPermission(ADMIN))
                 .executes(this::reload))
+            .then(Commands.literal("export")
+                .requires(s -> s.getSender().hasPermission(ADMIN))
+                .executes(this::export))
             .build();
     }
 
@@ -140,6 +147,10 @@ public final class DialogCommand {
 
     private int editor(final CommandContext<CommandSourceStack> context) {
         final CommandSender sender = context.getSource().getSender();
+        if (tokens == null) {
+            sender.sendMessage(Component.text(Text.DESIGNER_OFF.of().in(locale(sender)), NamedTextColor.RED));
+            return 0;
+        }
         // トークンはフラグメントに入れる。サーバーやプロキシのアクセスログに残らない。
         final String url = address.urlFor(sender instanceof Player p ? p : null) + "/#token=" + tokens.issue();
         if (sender instanceof Player) {
@@ -148,6 +159,21 @@ public final class DialogCommand {
         } else {
             sender.sendMessage(Component.text(url));
         }
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private int export(final CommandContext<CommandSourceStack> context) {
+        final CommandSender sender = context.getSource().getSender();
+        Bukkit.getAsyncScheduler().runNow(plugin, task -> {
+            try {
+                final PackExporter.Result result = exporter.write();
+                sender.sendMessage(Component.text(
+                    Text.PACK_EXPORTED.of(exporter.file(), result.hash()).in(locale(sender)), NamedTextColor.GREEN));
+            } catch (final IOException e) {
+                plugin.getLogger().log(Level.WARNING, Text.PACK_NOT_EXPORTED.of().toString(), e);
+                sender.sendMessage(Component.text(Text.PACK_NOT_EXPORTED.of().in(locale(sender)), NamedTextColor.RED));
+            }
+        });
         return Command.SINGLE_SUCCESS;
     }
 

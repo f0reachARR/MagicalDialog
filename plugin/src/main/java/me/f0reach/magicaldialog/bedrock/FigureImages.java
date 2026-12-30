@@ -54,6 +54,7 @@ final class FigureImages {
     private final Map<String, CompletableFuture<String>> pending = new ConcurrentHashMap<>();
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(WAIT_SECONDS)).build();
 
+    /** @param images 置き場。HTTP サーバーを動かさないときは null で、絵は出ない */
     FigureImages(final HostedImages images, final Logger logger) {
         this.images = images;
         this.logger = logger;
@@ -61,6 +62,9 @@ final class FigureImages {
 
     /** プレイヤーのスレッドから呼ぶこと。結果は form の figures の順に並ぶ画像のパスで、出せないものは空。 */
     CompletableFuture<List<String>> paths(final Player viewer, final BedrockForm form, final PlayerContext context) {
+        if (images == null) {
+            return CompletableFuture.completedFuture(form.figures().stream().map(figure -> "").toList());
+        }
         final List<CompletableFuture<String>> paths = form.figures().stream().map(figure -> {
             final RenderContext scope = Conditions.scope(figure.element(), context);
             final PlayerProfile profile = scope == null ? null : Skins.profile(figure.element(), viewer, scope);

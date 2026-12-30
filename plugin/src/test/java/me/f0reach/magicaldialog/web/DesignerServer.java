@@ -26,8 +26,8 @@ public final class DesignerServer {
         final int port = Integer.parseInt(args[0]);
         final Logger logger = Logger.getLogger("DesignerServer");
         final PluginConfig config = new PluginConfig(
-            new PluginConfig.Web("127.0.0.1", port, "", Duration.ofHours(12)),
-            new PluginConfig.Pack(true, false, Component.empty()), false, true, true);
+            new PluginConfig.Web(true, "127.0.0.1", port, "", Duration.ofHours(12)),
+            new PluginConfig.Pack(PluginConfig.Delivery.BUILT_IN, "", true, false, Component.empty()), false, true, true);
         final DialogLibrary library = new DialogLibrary(
             new DesignStore(Files.createTempDirectory("magicaldialog-")), false, true, true, logger);
         library.reload();

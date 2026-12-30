@@ -23,6 +23,7 @@ import me.f0reach.magicaldialog.dialog.DialogService;
 import me.f0reach.magicaldialog.integration.ApiService;
 import me.f0reach.magicaldialog.integration.LibraryLoader;
 import me.f0reach.magicaldialog.integration.Registrations;
+import me.f0reach.magicaldialog.pack.PackExporter;
 import me.f0reach.magicaldialog.pack.PackSender;
 import me.f0reach.magicaldialog.placeholder.PlayerContext;
 import me.f0reach.magicaldialog.web.HostedImages;
@@ -44,22 +45,34 @@ public final class MagicalDialogPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        final PluginConfig requested = PluginConfig.from(getConfig());
+        final PluginConfig requested;
+        try {
+            requested = PluginConfig.from(getConfig());
+        } catch (final IllegalArgumentException e) {
+            getLogger().severe(e.getMessage());
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
         final PluginConfig config = requested.withBedrock(
             requested.bedrock() && getServer().getPluginManager().isPluginEnabled("Geyser-Spigot"));
         final DialogLibrary library = new DialogLibrary(new DesignStore(getDataPath().resolve("dialogs")),
             config.consoleActions(), config.hoverEffects(), config.bedrock(), getLogger());
-        final TokenStore tokens = new TokenStore(config.web().tokenLifetime());
-        final HostedImages images = new HostedImages();
+        final TokenStore tokens = config.web().enabled() ? new TokenStore(config.web().tokenLifetime()) : null;
+        final HostedImages images = config.web().enabled() ? new HostedImages() : null;
         try {
-            web = new WebServer(config, library, tokens, new Gateway(), images, getLogger());
+            web = !config.web().enabled() ? null : new WebServer(config, library, tokens, new Gateway(), images, getLogger());
         } catch (final IOException e) {
             getLogger().log(Level.SEVERE, Text.CANNOT_START.of().toString(), e);
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
 
-        final PublicAddress address = new PublicAddress(config.web().publicUrl(), web.port());
+        final PublicAddress address = new PublicAddress(
+            config.web().publicUrl(), web == null ? config.web().port() : web.port());
+        final PackExporter exporter = new PackExporter(library, getDataPath().resolve("export").resolve("MagicalDialog.zip"));
+        if (config.pack().delivery() != PluginConfig.Delivery.BUILT_IN) {
+            library.onReload(() -> export(exporter));
+        }
         final BedrockScreen bedrock = config.bedrock() ? connectGeyser(library, images, address) : BedrockScreen.NONE;
         final PackSender packs = new PackSender(this, library, address, config.pack(), bedrock::isBedrock);
         final PlayerContext.Factory contexts = PlayerContext.Factory.detect();
@@ -69,8 +82,9 @@ public final class MagicalDialogPlugin extends JavaPlugin {
             config.hoverEffects(), bedrock, registrations::behavior);
         final ActionExecutor actions = new ActionExecutor(this, service, config.consoleActions());
         getServer().getPluginManager().registerEvents(packs, this);
-        loader = new LibraryLoader(this, library, registrations, () -> getLogger().info(
-            Text.STARTED.of(library.snapshot().dialogs().size(), web.port()).toString()));
+        loader = new LibraryLoader(this, library, registrations, () -> getLogger().info((web == null
+            ? Text.STARTED_WITHOUT_WEB.of(library.snapshot().dialogs().size())
+            : Text.STARTED.of(library.snapshot().dialogs().size(), web.port())).toString()));
         getServer().getPluginManager().registerEvents(loader, this);
         final ApiService api = new ApiService(library, registrations, loader, service);
         getServer().getPluginManager().registerEvents(api, this);
@@ -78,11 +92,25 @@ public final class MagicalDialogPlugin extends JavaPlugin {
         final DialogListener listener = new DialogListener(this, service, actions, contexts);
         bedrock.onClick(listener);
         getServer().getPluginManager().registerEvents(listener, this);
-        final DialogCommand command = new DialogCommand(this, library, loader, service, address, tokens);
+        final DialogCommand command = new DialogCommand(this, library, loader, service, address, tokens, exporter);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
             event.registrar().register(command.node(), "MagicalDialog", List.of("mdialog")));
-        web.start();
+        if (web != null) {
+            web.start();
+        }
         loader.start();
+    }
+
+    /** 配るのは管理者なので、内容が変わったときは知らせる。 */
+    private void export(final PackExporter exporter) {
+        try {
+            final PackExporter.Result result = exporter.write();
+            if (result.changed()) {
+                getLogger().info(Text.PACK_EXPORTED.of(exporter.file(), result.hash()).toString());
+            }
+        } catch (final IOException e) {
+            getLogger().log(Level.WARNING, Text.PACK_NOT_EXPORTED.of().toString(), e);
+        }
     }
 
     /** Geyser が無いときは、その API を参照するクラスを読み込まないよう、呼ばないこと。 */
