@@ -81,7 +81,8 @@ export async function startServer() {
   try {
     await until('サーバーの起動', () => {
       if (exited) throw new Error('サーバーが起動せずに終了しました')
-      return log.includes('Done (')
+      // Geyser も「Done (3.2s)! Run /geyser help」と出すので、サーバー本体のものと見分ける
+      return /Done \([\d.]+s\)! For help/.test(log)
     }, 300_000)
   } catch (error) {
     console.error(log.slice(-6000))
