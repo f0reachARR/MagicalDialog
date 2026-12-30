@@ -23,7 +23,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
 
-/** プレイヤーごとに適用済みのパックを覚え、古い場合だけ送り直す。 */
+/** プレイヤーごとに適用済みのパックを覚え、古い場合だけ送り直す。別に適用されている設定なら、何も送らない。 */
 public final class PackSender implements Listener {
     private static final UUID PACK_ID = UUID.nameUUIDFromBytes("magicaldialog".getBytes(StandardCharsets.UTF_8));
 
@@ -47,12 +47,13 @@ public final class PackSender implements Listener {
 
     /** 指定した版のパックが適用された状態で then を実行する。結果はプレイヤーのスレッドで返す。 */
     public void ensure(final Player player, final String hash, final Runnable then, final Consumer<ResourcePackStatus> failed) {
-        if (hash.equals(applied.get(player.getUniqueId()))) {
+        if (config.delivery() == PluginConfig.Delivery.NONE || hash.equals(applied.get(player.getUniqueId()))) {
             then.run();
             return;
         }
         final ResourcePackInfo info = ResourcePackInfo.resourcePackInfo(
-            PACK_ID, URI.create(address.urlFor(player) + "/pack/" + hash + ".zip"), hash);
+            PACK_ID, config.delivery() == PluginConfig.Delivery.URL ? config.url(hash)
+                : URI.create(address.urlFor(player) + "/pack/" + hash + ".zip"), hash);
         player.sendResourcePacks(ResourcePackRequest.resourcePackRequest()
             .packs(info)
             .required(config.required())
