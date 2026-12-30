@@ -22,7 +22,7 @@ The designer and in-game messages are available in English and Japanese.
 ## Requirements
 
 - Paper 26.2 or later, and Java 25
-- A TCP port (8123 by default) that players and editors can reach
+- A TCP port (8123 by default) that players and editors can reach. You can also run it [without an open port](#without-an-open-http-port)
 - Optional: [PlaceholderAPI](https://placeholderapi.com/) for placeholders, and [Geyser](https://geysermc.org/) for Bedrock players
 
 ## Getting started
@@ -38,6 +38,7 @@ The designer and in-game messages are available in English and Japanese.
 | `/magicaldialog open <id> <players> [key=value ...]` | Open a dialog for others, with arguments | `magicaldialog.admin` |
 | `/magicaldialog editor` | Get a link to the designer | `magicaldialog.admin` |
 | `/magicaldialog list` / `reload` | List dialogs / reload them from disk | `magicaldialog.admin` |
+| `/magicaldialog export` | Write the Java resource pack to a file | `magicaldialog.admin` |
 
 `/mdialog` is an alias. Both permissions are given to operators by default.
 
@@ -105,6 +106,22 @@ However, players decide what `{input:...}` contains, so be careful when you use 
 **Resource packs.** Hover effects and 3D skins replace the vanilla text shader.
 They conflict with other packs that do the same. If that happens, set `hover-effects` to `false`. 3D skins are then not shown at all.
 If no dialog uses hover effects or 3D skins, the shader is not included.
+
+## Without an open HTTP port
+
+If players cannot reach the built-in HTTP server, give them the Java resource pack in another way.
+The plugin writes it to `plugins/MagicalDialog/export/MagicalDialog.zip` and logs its SHA-1. Choose one of these in `config.yml`:
+
+| What you do with the file | Settings |
+| --- | --- |
+| Upload it to a web host. The plugin sends that URL to players. | `pack.url: "https://example.com/{hash}.zip"` |
+| Merge it into your server's own resource pack, or set it in `server.properties`. | `pack.send: false` |
+
+- With these settings, the file is updated whenever the pack changes, which also happens after some plugin updates. Upload or merge it again each time. With `pack.url`, dialogs do not open until you do. With `pack.send: false`, they look broken instead.
+- `{hash}` is replaced with the SHA-1. It is optional, but a new name for each version avoids outdated caches.
+- When you merge, also merge the `overlays` in `pack.mcmeta`. Hover effects and 3D skins are there.
+- Set `web.enabled: false` to open no port at all. The designer is then off. To keep it for yourself, leave it on, set `web.bind: 127.0.0.1` and `web.public-url: http://127.0.0.1:8123`, and connect through an SSH tunnel to port 8123.
+- Bedrock players get their pack through Geyser, so nothing changes for them. Only the 3D skins of players need the HTTP server.
 
 ## Limitations
 
