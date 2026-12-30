@@ -10,7 +10,7 @@ Minecraft のダイアログに、画像・自由配置の文字・クリック�
 ## 使い方
 
 1. [Releases](https://github.com/f0reachARR/MagicalDialog/releases) から jar を取得し、サーバーの `plugins/` に入れます。自分でビルドする場合は、Node.js と pnpm を用意して `./gradlew build` を実行します。
-2. HTTP 用のポート（既定は TCP 8123）を、プレイヤーと編集者のブラウザから接続できるようにします。
+2. HTTP 用のポート（既定は TCP 8123）を、プレイヤーと編集者のブラウザから接続できるようにします。開けない場合は「[HTTP のポートを開かずに使う](#http-のポートを開かずに使う)」を見てください。
 3. ゲーム内で `/magicaldialog editor` を実行し、表示されたリンクを開きます。
 4. 「見本から作成」で編集を始め、保存後に「ゲームで見る」で確認します。
 
@@ -20,6 +20,7 @@ Minecraft のダイアログに、画像・自由配置の文字・クリック�
 | `/magicaldialog open <id> <players> [key=value ...]` | 他の人に引数付きで表示 | `magicaldialog.admin` |
 | `/magicaldialog editor` | デザイナーのリンクを発行 | `magicaldialog.admin` |
 | `/magicaldialog list` / `reload` | 一覧 / ファイルから再読み込み | `magicaldialog.admin` |
+| `/magicaldialog export` | Java 版のリソースパックをファイルに書き出す | `magicaldialog.admin` |
 
 別名は `/mdialog` です。権限の既定はどちらも OP です。
 
@@ -90,6 +91,22 @@ Minecraft のダイアログに、画像・自由配置の文字・クリック�
 - キャンバスをクリックすると、クライアントが外周に白い枠を描きます。背景が四隅まで不透明なら隠れます。角丸の背景では、何もない場所をクリックした後に四隅だけ見えます。
 - 画面上部の警告アイコンはバニラの仕様で、消せません。
 - 画面が小さいと縦スクロールになります。デザイナーの「画面」で確認できます。
+
+## HTTP のポートを開かずに使う
+
+プレイヤーが内蔵の HTTP サーバーに接続できない場合は、Java 版のリソースパックを別の方法で配ります。
+プラグインは、パックを `plugins/MagicalDialog/export/MagicalDialog.zip` に書き出し、SHA-1 をログに出します。`config.yml` で次のどちらかを選びます。
+
+| ファイルの使い方 | 設定 |
+| --- | --- |
+| Web サーバーなどに置く。その URL をプラグインがプレイヤーに送ります | `pack.url: "https://example.com/{hash}.zip"` |
+| サーバー全体のリソースパックに統合する。または `server.properties` で指定する | `pack.send: false` |
+
+- この設定では、パックの内容が変わるたびにファイルも書き直されます。プラグインの更新で変わることもあります。そのたびに、置き直すか統合し直してください。それまでの間、`pack.url` ではダイアログが開かず、`pack.send: false` では表示が崩れます。
+- `{hash}` は SHA-1 に置き換わります。省けますが、版ごとに名前が変わるので、古いキャッシュが使われるのを防げます。
+- 統合するときは、`pack.mcmeta` の `overlays` も合わせてください。ホバー表示とスキンの立体が入っています。
+- `web.enabled: false` にすると、ポートを一切開きません。デザイナーも使えなくなります。自分だけが使うなら、有効のまま `web.bind: 127.0.0.1` と `web.public-url: http://127.0.0.1:8123` を設定し、8123 番への SSH トンネルで接続できます。
+- 統合版のパックは Geyser が送るので、影響はありません。HTTP サーバーが要るのは、プレイヤーのスキンの立体だけです。
 
 ## AI で作る
 
@@ -205,7 +222,7 @@ core/      Bukkit に依存しない処理
 plugin/    Paper との接続
   dialog/    表示、クリックの検証
   action/    アクションの実行
-  pack/      パックの送信
+  pack/      パックの送信、ファイルへの書き出し
   bedrock/   Geyser との接続
   web/       HTTP サーバー、API
   integration/ 他のプラグインが登録したものの管理、読み込みの時期
