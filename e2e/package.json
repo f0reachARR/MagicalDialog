@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test --test-timeout=60000 server.test.js"
+    "test": "node --test --test-timeout=60000 --test-concurrency=1 server.test.js headless.test.js"
   },
   "devDependencies": {
     "bedrock-protocol": "3.59.0"

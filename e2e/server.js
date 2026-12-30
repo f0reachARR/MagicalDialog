@@ -1,11 +1,12 @@
 import { execFileSync, spawn } from 'node:child_process'
-import { cpSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const RUN = `${ROOT}plugin/build/e2e-server`
 const SKILL = `${ROOT}skills/magicaldialog-ui`
-const HTTP_PORT = 8741
+export const HTTP_PORT = 8741
 export const BEDROCK_PORT = 19741
 
 /** 条件を満たすまで待つ。満たした値を返す。 */
@@ -20,8 +21,8 @@ export async function until(what, check, timeout = 10_000) {
 }
 
 /** ダウンロード済みのライブラリは残し、前回の結果だけを消す。 */
-function prepare() {
-  for (const old of ['world', 'plugins']) rmSync(`${RUN}/${old}`, { recursive: true, force: true })
+function prepare(config) {
+  for (const old of ['world', 'plugins', 'ops.json']) rmSync(`${RUN}/${old}`, { recursive: true, force: true })
   const file = (path, lines) => writeFileSync(`${RUN}/${path}`, lines.join('\n') + '\n')
   for (const dir of ['MagicalDialog/dialogs', 'Geyser-Spigot', 'bStats']) mkdirSync(`${RUN}/plugins/${dir}`, { recursive: true })
   file('server.properties', [
@@ -29,7 +30,7 @@ function prepare() {
     'view-distance=3', 'simulation-distance=3', 'enforce-secure-profile=false', 'white-list=false',
   ])
   file('plugins/bStats/config.yml', ['enabled: false'])
-  file('plugins/MagicalDialog/config.yml', ['web:', '  bind: 127.0.0.1', `  port: ${HTTP_PORT}`])
+  file('plugins/MagicalDialog/config.yml', config ?? ['web:', '  bind: 127.0.0.1', `  port: ${HTTP_PORT}`])
   file('plugins/Geyser-Spigot/config.yml', [
     'bedrock:', '  address: 127.0.0.1', `  port: ${BEDROCK_PORT}`, '  transport: raknet',
     'java:', '  auth-type: offline', 'advanced:', '  bedrock:', '    validate-bedrock-login: false',
@@ -44,9 +45,12 @@ function prepare() {
   }
 }
 
-/** 本物の Paper に、プラグインと Geyser を入れて動かす。 */
-export async function startServer() {
-  prepare()
+/**
+ * 本物の Paper に、プラグインと Geyser を入れて動かす。
+ * @param config プラグインの config.yml の行。省くと、HTTP サーバーを動かす
+ */
+export async function startServer(config) {
+  prepare(config)
   const process = spawn('./gradlew', [':plugin:e2eServer', '--console=plain'], { cwd: ROOT })
   let log = ''
   let exited = false
@@ -61,6 +65,17 @@ export async function startServer() {
       const from = log.length
       run(command)
       return until(`${command} の結果`, () => log.slice(from).match(pattern))
+    },
+    /** 書き出された Java 版のパックの SHA-1。 */
+    exportedHash() {
+      return createHash('sha1').update(readFileSync(`${RUN}/plugins/MagicalDialog/export/MagicalDialog.zip`)).digest('hex')
+    },
+    /** ダイアログのファイルを直接書き換える。 */
+    editDialog(id, change) {
+      const file = `${RUN}/plugins/MagicalDialog/dialogs/${id}/design.json`
+      const design = JSON.parse(readFileSync(file, 'utf8'))
+      change(design)
+      writeFileSync(file, JSON.stringify(design))
     },
     bedrockPackSize() {
       const dir = `${RUN}/plugins/MagicalDialog/bedrock-pack`
