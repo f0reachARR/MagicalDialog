@@ -139,6 +139,12 @@ test('デザイナーから保存した内容が、すぐ反映される', async
   assert.equal((await player.open('confirm', 'item=bow')).texts.at(-1), 'New bow')
 })
 
+test('配っているものと同じパックを、ファイルに書き出せる', async () => {
+  const [hash] = await server.ask('magicaldialog export', /\b[0-9a-f]{40}\b/)
+  assert.equal(server.exportedHash(), hash)
+  assert.equal((await server.api('GET', `pack/${hash}.zip`)).status, 200)
+})
+
 test('コマンドが開いた別の画面に、元の画面を重ねない', async () => {
   const design = await (await server.api('GET', 'api/dialogs/confirm')).json()
   const command = 'dialog show Alex {type:"minecraft:notice",title:"Foreign"}'
